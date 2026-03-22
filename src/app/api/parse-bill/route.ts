@@ -3,6 +3,10 @@ import { PDFParse } from "pdf-parse";
 import { parseEnergyBill } from "@/domain/parseEnergyBill";
 
 export const runtime = "nodejs";
+export const maxDuration = 30; // segundos — evita timeout em PDFs maiores
+
+// Desabilita worker thread separado do pdfjs-dist (necessário em ambientes serverless)
+PDFParse.setWorker("");
 
 export async function POST(req: NextRequest) {
 	let formData: FormData;
