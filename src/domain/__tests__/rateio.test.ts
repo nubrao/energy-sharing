@@ -158,5 +158,72 @@ describe("calcularRateio", () => {
 		const sum = result.results.reduce((s, r) => s + r.compensacao, 0);
 		expect(Math.abs(sum - result.totalCusto)).toBeLessThanOrEqual(0.01);
 	});
+
+	it("erro: custoTotal <= 0 quando há consumo da rede", () => {
+		expect(() =>
+			calcularRateio({
+				energiageradaKwh: 200,
+				custoTotalEnergia: 0,
+				units: [
+					{ id: "1", name: "A", consumoKwh: 300, valorPago: 0 },
+					{ id: "2", name: "B", consumoKwh: 300, valorPago: 0 },
+				],
+			})
+		).toThrow("Custo total de energia deve ser maior que zero");
+	});
+
+	it("sem erro quando custoTotal = 0 e toda energia é solar (energiaRede <= 0)", () => {
+		// energiaRede = 600 - 700 = -100 ≤ 0 → custoKwh = 0, não lança erro
+		const result = calcularRateio({
+			energiageradaKwh: 700,
+			custoTotalEnergia: 0,
+			units: [
+				{ id: "1", name: "A", consumoKwh: 300, valorPago: 0 },
+				{ id: "2", name: "B", consumoKwh: 300, valorPago: 0 },
+			],
+		});
+		expect(result.custoKwh).toBe(0);
+		expect(result.warnings).toEqual([]);
+	});
+
+	it("warning: custoKwh abaixo de R$ 0,20/kWh", () => {
+		// energiaRede = 600-500=100, custoKwh = 5/100 = 0.05 → abaixo de 0.20
+		const result = calcularRateio({
+			energiageradaKwh: 500,
+			custoTotalEnergia: 5,
+			units: [
+				{ id: "1", name: "A", consumoKwh: 350, valorPago: 0 },
+				{ id: "2", name: "B", consumoKwh: 250, valorPago: 0 },
+			],
+		});
+		expect(result.warnings.length).toBeGreaterThan(0);
+		expect(result.warnings[0]).toMatch(/fora do intervalo esperado/i);
+	});
+
+	it("warning: custoKwh acima de R$ 2,00/kWh", () => {
+		// energiaRede = 600-500=100, custoKwh = 300/100 = 3.00 → acima de 2.00
+		const result = calcularRateio({
+			energiageradaKwh: 500,
+			custoTotalEnergia: 300,
+			units: [
+				{ id: "1", name: "A", consumoKwh: 350, valorPago: 0 },
+				{ id: "2", name: "B", consumoKwh: 250, valorPago: 0 },
+			],
+		});
+		expect(result.warnings.length).toBeGreaterThan(0);
+		expect(result.warnings[0]).toMatch(/fora do intervalo esperado/i);
+	});
+
+	it("sem warnings em condições normais", () => {
+		const result = calcularRateio({
+			energiageradaKwh: 400,
+			units: [
+				{ id: "1", name: "A", consumoKwh: 300, valorPago: 80 },
+				{ id: "2", name: "B", consumoKwh: 300, valorPago: 120 },
+			],
+		});
+		// custoKwh = 200/200 = 1.0, dentro do intervalo
+		expect(result.warnings).toEqual([]);
+	});
 });
 

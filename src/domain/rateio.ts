@@ -32,6 +32,8 @@ export type CalculationResult = {
 	energiageradaKwh: number;
 	cotaKwh: number;
 	results: UnitResult[];
+	/** Alertas não-bloqueantes sobre o cálculo */
+	warnings: string[];
 };
 
 function round2(value: number): number {
@@ -77,6 +79,11 @@ export function calcularRateio(input: CalculationInput): CalculationResult {
 
 	// Apenas a energia consumida da rede (não coberta pela geração) tem custo
 	const energiaRede = totalConsumo - energiaGeradaKwh;
+
+	if (totalCusto <= 0 && energiaRede > 0) {
+		throw new Error("Custo total de energia deve ser maior que zero");
+	}
+
 	const custoKwh = energiaRede <= 0 ? 0 : totalCusto / energiaRede;
 	const cota = round2(energiaGeradaKwh / units.length);
 	const cotaKwh = round2(cota * custoKwh);
@@ -99,6 +106,15 @@ export function calcularRateio(input: CalculationInput): CalculationResult {
 		};
 	});
 
+	// Alertas não-bloqueantes
+	const warnings: string[] = [];
+	const custoKwhFinal = Math.round(custoKwh * 10000) / 10000;
+	if (energiaRede > 0 && (custoKwhFinal < 0.2 || custoKwhFinal > 2)) {
+		warnings.push(
+			`Custo por kWh fora do intervalo esperado: R$ ${custoKwhFinal.toFixed(4)}/kWh (intervalo típico: R$ 0,20–2,00). Verifique os valores informados.`
+		);
+	}
+
 	// Invariante: Σ(compensacao) = totalCusto − Σ(valorPago)  (= 0 quando Σ valorPago = totalCusto)
 	// Corrige resíduo de arredondamento na unidade de maior |excedente|
 	const sumValorPago = round2(units.reduce((s, u) => s + u.valorPago, 0));
@@ -115,11 +131,12 @@ export function calcularRateio(input: CalculationInput): CalculationResult {
 	}
 
 	return {
-		custoKwh: Math.round(custoKwh * 10000) / 10000,
+		custoKwh: custoKwhFinal,
 		totalConsumo,
 		totalCusto,
 		energiageradaKwh: energiaGeradaKwh,
 		cotaKwh,
 		results,
+		warnings,
 	};
 }

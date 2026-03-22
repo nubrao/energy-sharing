@@ -25,7 +25,9 @@ export default function Home() {
 	const [custoTotalCota, setCustoTotalCota] = useState("");
 	const [geradoraPdfStatus, setGeradoraPdfStatus] = useState<"idle" | "loading" | "done" | "warning" | "error">("idle");
 	const [valorEnergiasUpload, setValorEnergiasUpload] = useState<Record<string, number>>({});
-	const [overridePdfStatuses, setOverridePdfStatuses] = useState<Record<string, "idle" | "loading" | "done" | "warning" | "error">>({});
+	const [overridePdfStatuses, setOverridePdfStatuses] = useState<Record<string, "idle" | "loading" | "done" | "warning" | "error">>({})
+	const [pdfWarnings, setPdfWarnings] = useState<string[]>([]);
+	const [calcWarnings, setCalcWarnings] = useState<string[]>([]);;
 
 	function computeCustoTotal(map: Record<string, number>): string {
 		const vals = Object.values(map);
@@ -35,6 +37,7 @@ export default function Home() {
 
 	function handleCalculate() {
 		setError(null);
+		setCalcWarnings([]);
 
 		try {
 			const domainUnits = units.map((u) => ({
@@ -55,7 +58,9 @@ export default function Home() {
 			if (custoTotal !== undefined && isNaN(custoTotal))
 				throw new Error("Custo total inválido");
 
-			setResult(calcularRateio({ units: domainUnits, energiageradaKwh, custoTotalEnergia: custoTotal }));
+			const rateioResult = calcularRateio({ units: domainUnits, energiageradaKwh, custoTotalEnergia: custoTotal });
+			setResult(rateioResult);
+			if (rateioResult.warnings.length > 0) setCalcWarnings(rateioResult.warnings);
 		} catch (e) {
 			setResult(null);
 			setError(e instanceof Error ? e.message : "Erro no cálculo");
@@ -81,6 +86,16 @@ export default function Home() {
 			// energiaGerada (outros formatos) = produção total dos painéis
 			const gerada = data.energiaInjetada ?? data.energiaGerada;
 			if (gerada !== undefined) setEnergiaGerada(String(gerada));
+
+			// Avisa se a fatura da geradora não indica produção própria
+			if (data.tipoUnidade === "receptora") {
+				setPdfWarnings(prev => [
+					...prev.filter(w => !w.includes("geradora")),
+					"A fatura da Unidade Geradora não indica produção de energia (sem 'Energia Gerada'). Verifique se enviou a fatura correta."
+				]);
+			} else {
+				setPdfWarnings(prev => prev.filter(w => !w.includes("geradora")));
+			}
 
 			// Fill first unit row with geradora's own consumption + valor (avoids double upload)
 			if (units.length > 0) {
@@ -120,6 +135,12 @@ export default function Home() {
 			setValorEnergiasUpload(newMap);
 			setCustoTotalCota(computeCustoTotal(newMap));
 		}
+		// Avisa se a fatura de receptora indica geração própria
+		if (bill.tipoUnidade === "geradora") {
+			const unitName = units.find(u => u.id === unitId)?.name || `Unidade ${unitId}`;
+			const msg = `A fatura de "${unitName}" indica geração de energia própria. Se esta é a unidade geradora, carregue sua fatura na seção acima.`;
+			setPdfWarnings(prev => [...prev.filter(w => w !== msg), msg]);
+		}
 	}
 
 	function handleReset() {
@@ -131,6 +152,8 @@ export default function Home() {
 		setGeradoraPdfStatus("idle");
 		setValorEnergiasUpload({});
 		setOverridePdfStatuses({});
+		setPdfWarnings([]);
+		setCalcWarnings([]);
 	}
 
 	return (
@@ -260,6 +283,16 @@ export default function Home() {
 						<p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
 							{error}
 						</p>
+					)}
+
+					{[...pdfWarnings, ...calcWarnings].length > 0 && (
+						<div className="space-y-1.5">
+							{[...pdfWarnings, ...calcWarnings].map((w, i) => (
+								<p key={i} className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+									⚠ {w}
+								</p>
+							))}
+						</div>
 					)}
 
 					<button

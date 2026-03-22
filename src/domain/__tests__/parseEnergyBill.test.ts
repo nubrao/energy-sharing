@@ -215,4 +215,66 @@ describe("parseEnergyBill", () => {
 		expect(result.energiaGerada).toBeUndefined();
 		expect(result.confidence).toBe(0.75);
 	});
+
+	// ---------------------------------------------------------------------------
+	// documentoValido
+	// ---------------------------------------------------------------------------
+
+	it("documentoValido: true quando texto contém kWh", () => {
+		const result = parseEnergyBill("Consumo kWh 350");
+		expect(result.documentoValido).toBe(true);
+	});
+
+	it("documentoValido: true quando texto contém Consumo (sem kWh)", () => {
+		const result = parseEnergyBill("Consumo: 350 unidades");
+		expect(result.documentoValido).toBe(true);
+	});
+
+	it("documentoValido: false quando texto não contém kWh nem Consumo", () => {
+		const result = parseEnergyBill("Contrato 123456 vencimento 01/01/2025");
+		expect(result.documentoValido).toBe(false);
+		expect(result.confidence).toBe(0);
+	});
+
+	// ---------------------------------------------------------------------------
+	// tipoUnidade
+	// ---------------------------------------------------------------------------
+
+	it("tipoUnidade: geradora quando texto contém Energia Gerada", () => {
+		const text = makeBill(["Consumo kWh 350", "Energia Gerada kWh 600"]);
+		const result = parseEnergyBill(text);
+		expect(result.tipoUnidade).toBe("geradora");
+	});
+
+	it("tipoUnidade: geradora quando texto contém Geração Própria", () => {
+		const text = makeBill(["Consumo kWh 350", "Geração Própria 480 kWh"]);
+		const result = parseEnergyBill(text);
+		expect(result.tipoUnidade).toBe("geradora");
+	});
+
+	it("tipoUnidade: geradora via medidor CELESC 'Energia injetada Único'", () => {
+		const text = makeBill([
+			"12345678 \tEnergia \tÚnico \t0 \t210 \t1,00000 \t0,00 \t210",
+			"12345678 \tEnergia injetada \tÚnico \t0 \t590 \t1,00000 \t0,00 \t590",
+		]);
+		const result = parseEnergyBill(text);
+		expect(result.tipoUnidade).toBe("geradora");
+	});
+
+	it("tipoUnidade: receptora quando texto só tem tarifa de compensação (sem produção)", () => {
+		// Apenas linha de tarifa (0R)/(0S) de receptora — não indica geração própria
+		const text = makeBill([
+			"Consumo kWh 250",
+			"(0R) Energia Injet. TE \tKWH 150,000 \t-0,373933 \t-56,09",
+			"(0S) Energia Inj. TUSD \tKWH 197,000 \t-0,381980 \t-75,25",
+			"SUBTOTAL \t120,00",
+		]);
+		const result = parseEnergyBill(text);
+		expect(result.tipoUnidade).toBe("receptora");
+	});
+
+	it("tipoUnidade: receptora quando texto não indica geração", () => {
+		const result = parseEnergyBill("Consumo kWh 300 TE + TUSD R$ 180,00");
+		expect(result.tipoUnidade).toBe("receptora");
+	});
 });

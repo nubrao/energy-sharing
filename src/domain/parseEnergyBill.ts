@@ -11,6 +11,10 @@ export type ParsedBill = {
 	valorEnergia?: number;
 	energiaGerada?: number;
 	energiaInjetada?: number;
+	/** Indica se o PDF parece ser uma fatura de energia elétrica */
+	documentoValido: boolean;
+	/** Tipo detectado da unidade com base no conteúdo da fatura */
+	tipoUnidade: "geradora" | "receptora";
 	/** Fração entre 0 e 1 dos campos encontrados */
 	confidence: number;
 };
@@ -125,6 +129,16 @@ export function parseEnergyBill(text: string): ParsedBill {
 	// Normaliza: colapsa múltiplos espaços, mantém quebras de linha
 	const normalized = text.replace(/[ \t]+/g, " ").trim();
 
+	// Valida se parece ser uma fatura de energia (deve conter 'kWh' ou 'consumo')
+	const documentoValido = /kwh/i.test(normalized) || /consumo/i.test(normalized);
+
+	// Detecta tipo da unidade: geradora se tiver produção própria
+	const isGeradora =
+		/energia\s+gerada/i.test(normalized) ||
+		/gera[çc][aã]o\s+(?:pr[oó]pria|fotovoltaica)/i.test(normalized) ||
+		/energia\s+injetada\s+[uú]nico/i.test(normalized); // CELESC: medidor de injeção
+	const tipoUnidade: "geradora" | "receptora" = isGeradora ? "geradora" : "receptora";
+
 	// Consumo: tenta a soma de medidores CELESC primeiro, senão os padrões genéricos
 	const consumoKwh =
 		extractCelescConsumoTotal(normalized) ??
@@ -138,5 +152,5 @@ export function parseEnergyBill(text: string): ParsedBill {
 	).length;
 	const confidence = found / 4;
 
-	return { consumoKwh, valorEnergia, energiaGerada, energiaInjetada, confidence };
+	return { consumoKwh, valorEnergia, energiaGerada, energiaInjetada, documentoValido, tipoUnidade, confidence };
 }

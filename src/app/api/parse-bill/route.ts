@@ -50,5 +50,13 @@ export async function POST(req: NextRequest) {
 	}
 
 	const result = parseEnergyBill(text);
+
+	if (!result.documentoValido) {
+		return NextResponse.json(
+			{ error: "O PDF não parece ser uma fatura de energia elétrica (não contém dados de consumo em kWh)." },
+			{ status: 422 }
+		);
+	}
+
 	return NextResponse.json(result);
 }
