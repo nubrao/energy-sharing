@@ -41,7 +41,7 @@ npm install
 npm run dev
 ```
 
-A aplicação ficará disponível em `http://localhost:3001`.
+A aplicação ficará disponível em `http://localhost:3000`.
 
 ---
 
