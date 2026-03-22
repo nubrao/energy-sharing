@@ -43,17 +43,17 @@ function round2(value: number): number {
 /**
  * Rateio por cota de geração (modelo único).
  *
- * Cada unidade já pagou sua própria fatura (valorPago).
+ * Cada unidade tem o valor cobrado pela distribuidora em sua fatura (valorPago = valor cobrado).
  * O sistema calcula o acerto financeiro entre elas:
  *
  * energiaRede = consumoTotal − energiaGerada
  * custoKwh    = custoTotal / energiaRede  (0 quando energiaRede ≤ 0)
  * cota        = energiaGerada / nUnidades
  * excedente   = consumoUnit − cota
- * custoJusto  = excedente × custoKwh  (quanto seria justo pagar)
- * compensacao = custoJusto − valorPago  (ajuste: + = deve pagar, − = deve receber)
+ * custoJusto  = excedente × custoKwh  (quanto seria justo cada unidade pagar)
+ * compensacao = custoJusto − valorCobrado  (ajuste: + = deve ressarcir outra unidade, − = deve receber)
  *
- * Invariante: Σ compensacao = 0  (quando Σ valorPago = totalCusto)
+ * Invariante: Σ compensacao = 0  (quando Σ valorCobrado = totalCusto)
  */
 export function calcularRateio(input: CalculationInput): CalculationResult {
 	const { units, energiageradaKwh: energiaGeradaKwh, custoTotalEnergia } = input;
@@ -115,7 +115,7 @@ export function calcularRateio(input: CalculationInput): CalculationResult {
 		);
 	}
 
-	// Invariante: Σ(compensacao) = totalCusto − Σ(valorPago)  (= 0 quando Σ valorPago = totalCusto)
+	// Invariante: Σ(compensacao) = totalCusto − Σ(valorCobrado)  (= 0 quando Σ valorCobrado = totalCusto)
 	// Corrige resíduo de arredondamento na unidade de maior |excedente|
 	const sumValorPago = round2(units.reduce((s, u) => s + u.valorPago, 0));
 	const expectedSum = round2(totalCusto - sumValorPago);

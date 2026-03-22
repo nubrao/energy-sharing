@@ -53,7 +53,7 @@ export default function ResultTable({ result }: Props) {
 							<th className="pb-2 font-medium text-right">Consumo</th>
 							<th className="pb-2 font-medium text-right hidden sm:table-cell">Cota</th>
 							<th className="pb-2 font-medium text-right">Excedente</th>
-							<th className="pb-2 font-medium text-right hidden sm:table-cell">Valor Pago</th>
+							<th className="pb-2 font-medium text-right hidden sm:table-cell">Cobrado</th>
 							<th className="pb-2 font-medium text-right hidden sm:table-cell">Custo Justo</th>
 							<th className="pb-2 pr-1 font-medium text-right">Compensação</th>
 						</tr>
@@ -106,11 +106,11 @@ export default function ResultTable({ result }: Props) {
 			<div className="flex flex-wrap gap-4 text-xs text-gray-400 pt-1">
 				<span className="flex items-center gap-1.5">
 					<span className="inline-block w-2 h-2 rounded-full bg-red-400" />
-					Custo justo maior que o pago — deve ressarcir
+					Custo justo maior que o cobrado — deve ressarcir
 				</span>
 				<span className="flex items-center gap-1.5">
 					<span className="inline-block w-2 h-2 rounded-full bg-green-500" />
-					Custo justo menor que o pago — deve receber de volta
+					Custo justo menor que o cobrado — deve receber de volta
 				</span>
 			</div>
 			{/* Per-unit bill projection */}
@@ -129,7 +129,7 @@ export default function ResultTable({ result }: Props) {
 									{temDados ? (
 										<>
 											<div className="flex justify-between text-gray-500">
-												<span>Pago</span>
+												<span>Cobrado</span>
 												<span>{formatCurrency(row.valorPago)}</span>
 											</div>
 											<div className={`flex justify-between font-medium ${row.compensacao > 0.005 ? "text-red-500" : row.compensacao < -0.005 ? "text-green-600" : "text-gray-400"}`}>
@@ -147,7 +147,7 @@ export default function ResultTable({ result }: Props) {
 												<span>Custo justo</span>
 												<span>{formatCurrency(row.custoJusto)}</span>
 											</div>
-											<p className="text-gray-300 text-[10px] leading-tight">Informe o valor pago para ver o acerto</p>
+											<p className="text-gray-300 text-[10px] leading-tight">Informe o valor cobrado para ver o acerto</p>
 										</>
 									)}
 								</div>
