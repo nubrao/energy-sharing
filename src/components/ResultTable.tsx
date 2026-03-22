@@ -9,7 +9,7 @@ export default function ResultTable({ result }: Props) {
 	return (
 		<div className="space-y-5">
 			{/* Summary cards */}
-			<div className="grid gap-3 grid-cols-4">
+			<div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
 				<div className="bg-blue-50 rounded-xl p-3 text-center">
 					<p className="text-xs font-medium text-blue-500 uppercase tracking-wide">
 						Consumo Total
@@ -51,10 +51,10 @@ export default function ResultTable({ result }: Props) {
 						<tr className="border-b border-gray-100 text-left text-xs text-gray-400 uppercase tracking-wide">
 							<th className="pb-2 pl-1 font-medium">Unidade</th>
 							<th className="pb-2 font-medium text-right">Consumo</th>
-							<th className="pb-2 font-medium text-right">Cota</th>
+							<th className="pb-2 font-medium text-right hidden sm:table-cell">Cota</th>
 							<th className="pb-2 font-medium text-right">Excedente</th>
-							<th className="pb-2 font-medium text-right">Valor Pago</th>
-							<th className="pb-2 font-medium text-right">Custo Justo</th>
+							<th className="pb-2 font-medium text-right hidden sm:table-cell">Valor Pago</th>
+							<th className="pb-2 font-medium text-right hidden sm:table-cell">Custo Justo</th>
 							<th className="pb-2 pr-1 font-medium text-right">Compensação</th>
 						</tr>
 					</thead>
@@ -70,16 +70,16 @@ export default function ResultTable({ result }: Props) {
 								<td className="py-3 text-right text-gray-500">
 									{formatNumber(row.consumo)} kWh
 								</td>
-								<td className="py-3 text-right text-gray-500">
+								<td className="py-3 text-right text-gray-500 hidden sm:table-cell">
 									{formatNumber(row.cota)} kWh
 								</td>
 								<td className="py-3 text-right">
 									<Excedente value={row.excedente} />
 								</td>
-								<td className="py-3 text-right text-gray-500">
+								<td className="py-3 text-right text-gray-500 hidden sm:table-cell">
 									{formatCurrency(row.valorPago)}
 								</td>
-								<td className="py-3 text-right text-gray-500">
+								<td className="py-3 text-right text-gray-500 hidden sm:table-cell">
 									{formatCurrency(row.custoJusto)}
 								</td>
 								<td className="py-3 pr-1 text-right font-semibold">
@@ -92,10 +92,10 @@ export default function ResultTable({ result }: Props) {
 						<tr className="border-t-2 border-gray-100 text-xs text-gray-400">
 							<td className="pt-3 pl-1 font-semibold text-gray-500 uppercase tracking-wide">Total</td>
 							<td className="pt-3 text-right font-medium text-gray-500">{formatNumber(result.totalConsumo)} kWh</td>
+							<td className="pt-3 text-right hidden sm:table-cell">—</td>
 							<td className="pt-3 text-right">—</td>
-							<td className="pt-3 text-right">—</td>
-							<td className="pt-3 text-right font-medium text-gray-500">{formatCurrency(result.results.reduce((s, r) => s + r.valorPago, 0))}</td>
-							<td className="pt-3 text-right font-medium text-gray-500">{formatCurrency(result.totalCusto)}</td>
+							<td className="pt-3 text-right font-medium text-gray-500 hidden sm:table-cell">{formatCurrency(result.results.reduce((s, r) => s + r.valorPago, 0))}</td>
+							<td className="pt-3 text-right font-medium text-gray-500 hidden sm:table-cell">{formatCurrency(result.totalCusto)}</td>
 							<td className="pt-3 pr-1 text-right font-medium text-gray-400">R$&nbsp;0,00</td>
 						</tr>
 					</tfoot>
