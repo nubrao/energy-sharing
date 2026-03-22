@@ -174,7 +174,7 @@ export default function Home() {
 				{/* Header */}
 				<header className="text-center space-y-1 pb-2">
 					<h1 className="text-3xl font-bold text-gray-900 tracking-tight">
-						⚡ Energy Sharing
+						⚡ Rateio Solar
 					</h1>
 					<p className="text-gray-500 text-sm">
 						Rateio justo de energia entre unidades consumidoras com geração
