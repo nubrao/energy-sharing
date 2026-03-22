@@ -71,8 +71,8 @@ const VALOR_ENERGIA_PATTERNS = [
 	/energia\s+ativa[^\n]{0,40}r?\$?\s*([\d.,]+)/i,
 	// "Subtotal Energia  234,56"
 	/subtotal\s+energia[^\n]{0,20}r?\$?\s*([\d.,]+)/i,
-	// CELESC / genérico: primeira linha "SUBTOTAL 348,16" (encargos de energia líquidos)
-	/^SUBTOTAL\s+([\d.,]+)/im,
+	// CELESC / genérico: primeira linha "SUBTOTAL348,16" ou "SUBTOTAL 348,16" (encargos de energia líquidos)
+	/^SUBTOTAL\s*([\d.,]+)/im,
 ];
 
 const ENERGIA_GERADA_PATTERNS = [
@@ -94,8 +94,9 @@ const ENERGIA_INJETADA_PATTERNS = [
 	/cr[eé]dito\s+de\s+energia\s+(?:kwh\s+)?([\d.,]+)(?:\s*kwh)?/i,
 	// "Energia compensada  480 kWh"
 	/energia\s+compensada[^\n]{0,20}([\d.,]+)\s*kwh/i,
-	// CELESC: "Energia Inj. TUSD KWH 197,000" — usado apenas quando não há leitura de medidor
-	/energia\s+inj\w*\.?\s+tusd\s+kwh\s+([\d.,]+)/i,
+	// CELESC: "Energia Inj. TUSD KWH 197,000" ou "Energia Inj. TUSDKWH393,000" (colunas concatenadas no PDF)
+	// \d{3} para capturar exatamente 3 casas decimais e evitar absorver a coluna seguinte
+	/energia\s+inj\w*\.?\s+tusd\s*kwh\s*(\d+[,.]\d{3})/i,
 ];
 
 // ---------------------------------------------------------------------------
@@ -106,9 +107,12 @@ const ENERGIA_INJETADA_PATTERNS = [
  * CELESC: Soma todas as linhas de medição "Energia Único ..." que NÃO sejam
  * "Energia injetada", pois a UC pode ter múltiplos medidores de consumo.
  * Ex: medidor bifásico + ponto de consumo adicional.
+ * Fallback: soma itens "(0D) Consumo TE" quando os medidores têm colunas concatenadas
+ * (comum em PDFs extraídos pelo pdf-parse onde os espaços entre colunas são perdidos).
  */
 function extractCelescConsumoTotal(text: string): number | undefined {
-	// Linha: "[número] Energia Único [anterior] [atual] [fator] [perda] [consumo]"
+	// Prioridade 1: linha de medidor com colunas separadas por espaço
+	// "[número] Energia Único [anterior] [atual] [fator] [perda] [consumo]"
 	// Exclui variantes que contenham "injetada"
 	const re =
 		/^(?!.*injetada).*energia\s+[úu]nico\s+[\d.,]+\s+[\d.,]+\s+[\d.,]+\s+[\d.,]+\s+([\d.,]+)/gim;
@@ -116,6 +120,18 @@ function extractCelescConsumoTotal(text: string): number | undefined {
 	let count = 0;
 	let m: RegExpExecArray | null;
 	while ((m = re.exec(text)) !== null) {
+		const n = parseBR(m[1]);
+		if (!isNaN(n)) {
+			total += n;
+			count++;
+		}
+	}
+	if (count > 0) return total;
+
+	// Prioridade 2: itens "(0D) Consumo TE" — funciona mesmo quando as colunas são concatenadas
+	// Ex: "(0D) Consumo TE\nKWH150,0000,373933..." → captura "150,000" (3 casas decimais)
+	const re0D = /\(0D\)\s+Consumo\s+TE\s+KWH\s*(\d+[,.]\d{3})/gi;
+	while ((m = re0D.exec(text)) !== null) {
 		const n = parseBR(m[1]);
 		if (!isNaN(n)) {
 			total += n;

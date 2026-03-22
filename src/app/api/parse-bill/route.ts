@@ -50,11 +50,6 @@ export async function POST(req: NextRequest) {
 
 	const result = parseEnergyBill(text);
 
-	// DEBUG TEMPORÁRIO: loga o texto extraído quando confidence é 0, para identificar o formato da fatura
-	if (result.confidence === 0) {
-		console.log("[parse-bill] texto extraído (primeiros 2000 chars):\n", text.slice(0, 2000));
-	}
-
 	if (!result.documentoValido) {
 		return NextResponse.json(
 			{ error: "O PDF não parece ser uma fatura de energia elétrica (não contém dados de consumo em kWh)." },

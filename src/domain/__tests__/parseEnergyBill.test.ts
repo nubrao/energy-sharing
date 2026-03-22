@@ -216,6 +216,32 @@ describe("parseEnergyBill", () => {
 		expect(result.confidence).toBe(0.75);
 	});
 
+	it("CELESC — colunas concatenadas (formato real do pdf-parse)", () => {
+		// Simula o texto extraído pelo pdf-parse onde os espaços entre colunas são perdidos
+		const text = makeBill([
+			"RESIDENCIAL - RESIDENCIAL - B1 Residencial - MONOFÁSICO",
+			"(0D) Consumo TE",
+			"KWH150,0000,37393356,091,0756,0912,006,730,321930",
+			"(0D) Consumo TE",
+			"KWH273,0000,396447108,231,94108,2317,0018,400,321930",
+			"(0S) Energia Inj. TUSD",
+			"KWH393,000-0,381985-150,12-3,240,000,000,000,373750",
+			"SUBTOTAL52,54",
+			"12345678Energia",
+			"Único",
+			"02101,000000,00210",
+			"12345678Energia injetada",
+			"Único",
+			"05901,000000,00590",
+		]);
+		const result = parseEnergyBill(text);
+		expect(result.consumoKwh).toBe(423);          // 150 + 273 via (0D) (medidor concatenado não parseável)
+		expect(result.valorEnergia).toBeCloseTo(52.54, 2); // SUBTOTAL sem espaço
+		expect(result.energiaInjetada).toBe(393);     // (0S) sem espaço entre TUSD e KWH
+		expect(result.tipoUnidade).toBe("geradora");
+		expect(result.confidence).toBe(0.75);
+	});
+
 	// ---------------------------------------------------------------------------
 	// documentoValido
 	// ---------------------------------------------------------------------------
