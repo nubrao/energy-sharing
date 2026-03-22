@@ -27,7 +27,16 @@ export default function Home() {
 	const [valorEnergiasUpload, setValorEnergiasUpload] = useState<Record<string, number>>({});
 	const [overridePdfStatuses, setOverridePdfStatuses] = useState<Record<string, "idle" | "loading" | "done" | "warning" | "error">>({})
 	const [pdfWarnings, setPdfWarnings] = useState<string[]>([]);
-	const [calcWarnings, setCalcWarnings] = useState<string[]>([]);;
+	const [calcWarnings, setCalcWarnings] = useState<string[]>([]);
+
+	const hasData =
+		result !== null ||
+		pdfWarnings.length > 0 ||
+		calcWarnings.length > 0 ||
+		geradoraPdfStatus !== "idle" ||
+		energiaGerada !== "" ||
+		custoTotalCota !== "" ||
+		units.some((u) => u.consumoKwh !== "" || u.valorPago !== "");
 
 	function computeCustoTotal(map: Record<string, number>): string {
 		const vals = Object.values(map);
@@ -72,6 +81,8 @@ export default function Home() {
 			setGeradoraPdfStatus("error");
 			return;
 		}
+		// Limpa o aviso anterior antes de processar o novo PDF
+		setPdfWarnings((prev) => prev.filter((w) => !w.toLowerCase().includes("geradora")));
 		setGeradoraPdfStatus("loading");
 		const body = new FormData();
 		body.append("file", file);
@@ -87,14 +98,12 @@ export default function Home() {
 			const gerada = data.energiaInjetada ?? data.energiaGerada;
 			if (gerada !== undefined) setEnergiaGerada(String(gerada));
 
-			// Avisa se a fatura da geradora não indica produção própria
+			// Avisa se a fatura enviada para a geradora não indica produção própria
 			if (data.tipoUnidade === "receptora") {
-				setPdfWarnings(prev => [
-					...prev.filter(w => !w.includes("geradora")),
-					"A fatura da Unidade Geradora não indica produção de energia (sem 'Energia Gerada'). Verifique se enviou a fatura correta."
+				setPdfWarnings((prev) => [
+					...prev,
+					"A fatura da Unidade Geradora não indica produção de energia (sem 'Energia Gerada'). Verifique se enviou a fatura correta.",
 				]);
-			} else {
-				setPdfWarnings(prev => prev.filter(w => !w.includes("geradora")));
 			}
 
 			// Fill first unit row with geradora's own consumption + valor (avoids double upload)
@@ -135,11 +144,14 @@ export default function Home() {
 			setValorEnergiasUpload(newMap);
 			setCustoTotalCota(computeCustoTotal(newMap));
 		}
-		// Avisa se a fatura de receptora indica geração própria
+		// Avisa se a fatura indica geração própria; remove o aviso se a nova fatura estiver correta
 		if (bill.tipoUnidade === "geradora") {
 			const unitName = units.find(u => u.id === unitId)?.name || `Unidade ${unitId}`;
 			const msg = `A fatura de "${unitName}" indica geração de energia própria. Se esta é a unidade geradora, carregue sua fatura na seção acima.`;
-			setPdfWarnings(prev => [...prev.filter(w => w !== msg), msg]);
+			setPdfWarnings(prev => [...prev.filter(w => !w.includes(`"${unitName}"`)), msg]);
+		} else {
+			// Fatura correta (receptora) — remove qualquer aviso anterior desta unidade
+			setPdfWarnings(prev => prev.filter(w => !w.includes(`"${units.find(u => u.id === unitId)?.name || `Unidade ${unitId}`}"`)));
 		}
 	}
 
@@ -175,12 +187,12 @@ export default function Home() {
 						<h2 className="font-semibold text-gray-800">
 							Rateio por Cota de Geração
 						</h2>
-						{result && (
+						{hasData && (
 							<button
 								onClick={handleReset}
-								className="text-xs text-gray-400 hover:text-gray-600 transition-colors"
+								className="text-xs text-gray-400 hover:text-gray-700 border border-gray-200 hover:border-gray-300 rounded-lg px-2.5 py-1 transition-colors"
 							>
-								Limpar
+								Limpar tudo
 							</button>
 						)}
 					</div>
@@ -207,7 +219,7 @@ export default function Home() {
 									</label>
 								)}
 								{geradoraPdfStatus === "loading" && (
-									<span className="text-xs text-green-600 animate-pulse py-1.5">Processando...</span>
+									<span className="text-xs text-green-600 animate-pulse border border-green-200 rounded-lg px-2 py-1.5 whitespace-nowrap">⏳ Processando...</span>
 								)}
 								{geradoraPdfStatus === "done" && (
 									<label htmlFor="pdf-geradora" className="cursor-pointer text-xs text-green-700 font-medium py-1.5 whitespace-nowrap select-none" title="Clique para trocar o PDF">
@@ -220,7 +232,7 @@ export default function Home() {
 									</label>
 								)}
 								{geradoraPdfStatus === "error" && (
-									<label htmlFor="pdf-geradora" className="cursor-pointer text-xs text-red-500 py-1.5 whitespace-nowrap select-none" title="Tentar novamente">
+									<label htmlFor="pdf-geradora" className="cursor-pointer text-xs text-red-600 border border-red-300 hover:border-red-500 rounded-lg px-2 py-1.5 transition-colors whitespace-nowrap select-none">
 										✗ Erro — tentar novamente
 									</label>
 								)}
