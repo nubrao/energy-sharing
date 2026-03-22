@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { type EnergySharingResult, type ExtractUnit } from "@/lib/energy-engine";
 import { formatCurrency, formatNumber } from "@/lib/format";
 
@@ -7,26 +7,39 @@ type Props = {
 };
 
 function InfoTip({ text }: { text: string }) {
-	const [open, setOpen] = useState(false);
+	const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+	const btnRef = useRef<HTMLButtonElement>(null);
+
+	function toggle() {
+		if (pos) {
+			setPos(null);
+		} else {
+			const rect = btnRef.current?.getBoundingClientRect();
+			if (rect) setPos({ top: rect.top, left: rect.left + rect.width / 2 });
+		}
+	}
 
 	return (
-		<span className="relative inline-flex align-middle ml-1">
+		<span className="inline-flex align-middle ml-1">
 			<button
+				ref={btnRef}
 				type="button"
-				onClick={() => setOpen((v) => !v)}
+				onClick={toggle}
 				className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-gray-200 hover:bg-blue-100 text-gray-400 hover:text-blue-500 text-[9px] font-bold cursor-pointer select-none transition-colors"
 				aria-label="Saiba mais"
 			>
 				?
 			</button>
-			{open && (
+			{pos && (
 				<>
-					{/* backdrop para fechar ao clicar fora */}
 					<span
-						className="fixed inset-0 z-10"
-						onClick={() => setOpen(false)}
+						className="fixed inset-0 z-[9998]"
+						onClick={() => setPos(null)}
 					/>
-					<span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-20 w-52 bg-gray-800 text-white text-xs rounded-xl px-3 py-2 leading-relaxed shadow-lg pointer-events-none">
+					<span
+						className="fixed z-[9999] w-52 bg-gray-800 text-white text-xs rounded-xl px-3 py-2 leading-relaxed shadow-lg pointer-events-none"
+						style={{ top: pos.top - 8, left: pos.left, transform: "translate(-50%, -100%)" }}
+					>
 						{text}
 						<span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-800" />
 					</span>
@@ -70,25 +83,69 @@ export default function ResultTable({ result }: Props) {
 				</div>
 			</div>
 
-			{/* Per-unit table */}
-			<div className="overflow-x-auto -mx-1">
+			{/* Per-unit cards — mobile only */}
+			<div className="sm:hidden space-y-3">
+				{result.extratoUnidades.map((u) => (
+					<div key={u.idUnidade} className="border border-gray-100 rounded-xl p-3 space-y-2">
+						<div className="flex items-center gap-2">
+							<span className="font-medium text-gray-800 text-sm">{u.nomeUnidade}</span>
+							<span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${u.tipoUnidade === "GERADORA" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"}`}>
+								{u.tipoUnidade === "GERADORA" ? "Geradora" : "Receptora"}
+							</span>
+						</div>
+						<div className="space-y-1 text-xs">
+							<div className="flex justify-between text-gray-400">
+								<span>
+									Custo Bruto
+									<InfoTip text="O que a unidade teria pago se não houvesse geração solar — consumo em kWh multiplicado pela tarifa." />
+								</span>
+								<span>{formatCurrency(u.custoBruto)}</span>
+							</div>
+							<div className="flex justify-between text-gray-400">
+								<span>
+									Fatura Líq.
+									<InfoTip text="O que a unidade de fato pagou à distribuidora, sem COSIP e sem juros ou multas." />
+								</span>
+								<span>{formatCurrency(u.faturaLiquida)}</span>
+							</div>
+							<div className="flex justify-between text-gray-400">
+								<span>
+									Custo Justo
+									<InfoTip text="O que a unidade deveria pagar depois de receber sua parte igual da economia solar." />
+								</span>
+								<span>{formatCurrency(u.custoJusto)}</span>
+							</div>
+						</div>
+						<div className="flex justify-between items-center border-t border-gray-100 pt-2 text-sm font-semibold">
+							<span className="text-xs text-gray-400">
+								Transferência
+								<InfoTip text="O acerto entre as unidades. Quem pagou mais do que o justo recebe; quem pagou menos, complementa." />
+							</span>
+							<Transferencia unit={u} />
+						</div>
+					</div>
+				))}
+			</div>
+
+			{/* Per-unit table — desktop only */}
+			<div className="hidden sm:block overflow-x-auto -mx-1">
 				<table className="w-full text-sm">
 					<thead>
 						<tr className="border-b border-gray-100 text-left text-xs text-gray-400 uppercase tracking-wide">
-							<th className="pb-2 pl-1 font-medium">Unidade</th>
-							<th className="pb-2 font-medium text-right hidden sm:table-cell">
+							<th className="pb-2 pl-1 font-normal">Unidade</th>
+							<th className="pb-2 font-normal text-right">
 								Custo Bruto
 								<InfoTip text="O que a unidade teria pago se não houvesse geração solar — consumo em kWh multiplicado pela tarifa." />
 							</th>
-							<th className="pb-2 font-medium text-right hidden sm:table-cell">
+							<th className="pb-2 font-normal text-right">
 								Fatura Líq.
 								<InfoTip text="O que a unidade de fato pagou à distribuidora, sem COSIP e sem juros ou multas." />
 							</th>
-							<th className="pb-2 font-medium text-right hidden sm:table-cell">
+							<th className="pb-2 font-normal text-right">
 								Custo Justo
 								<InfoTip text="O que a unidade deveria pagar depois de receber sua parte igual da economia solar." />
 							</th>
-							<th className="pb-2 pr-1 font-medium text-right">
+							<th className="pb-2 pr-1 font-normal text-right">
 								Transferência
 								<InfoTip text="O acerto entre as unidades. Quem pagou mais do que o justo recebe; quem pagou menos, complementa." />
 							</th>
@@ -103,9 +160,9 @@ export default function ResultTable({ result }: Props) {
 										{u.tipoUnidade === "GERADORA" ? "Geradora" : "Receptora"}
 									</span>
 								</td>
-								<td className="py-3 text-right text-gray-500 hidden sm:table-cell">{formatCurrency(u.custoBruto)}</td>
-								<td className="py-3 text-right text-gray-500 hidden sm:table-cell">{formatCurrency(u.faturaLiquida)}</td>
-								<td className="py-3 text-right text-gray-500 hidden sm:table-cell">{formatCurrency(u.custoJusto)}</td>
+								<td className="py-3 text-right text-gray-500">{formatCurrency(u.custoBruto)}</td>
+								<td className="py-3 text-right text-gray-500">{formatCurrency(u.faturaLiquida)}</td>
+								<td className="py-3 text-right text-gray-500">{formatCurrency(u.custoJusto)}</td>
 								<td className="py-3 pr-1 text-right font-semibold">
 									<Transferencia unit={u} />
 								</td>
