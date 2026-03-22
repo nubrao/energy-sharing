@@ -1,12 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { PDFParse } from "pdf-parse";
 import { parseEnergyBill } from "@/domain/parseEnergyBill";
 
 export const runtime = "nodejs";
-export const maxDuration = 30; // segundos — evita timeout em PDFs maiores
-
-// Desabilita worker thread separado do pdfjs-dist (necessário em ambientes serverless)
-PDFParse.setWorker("");
+export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
 	let formData: FormData;
@@ -32,6 +28,10 @@ export async function POST(req: NextRequest) {
 
 	let text: string;
 	try {
+		// Import lazy para evitar crash de inicialização de módulo em ambiente serverless
+		const { PDFParse } = await import("pdf-parse");
+		PDFParse.setWorker("");
+
 		const arrayBuffer = await file.arrayBuffer();
 		const data = new Uint8Array(arrayBuffer);
 		const parser = new PDFParse({ data });
