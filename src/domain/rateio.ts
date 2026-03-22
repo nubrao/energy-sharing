@@ -3,14 +3,14 @@ export type Unit = {
 	id: string;
 	name: string;
 	consumoKwh: number;
-	valorPago: number;
+	valorCobrado: number;
 };
 
 export type CalculationInput = {
 	units: Unit[];
 	/** Total gerado pelo sistema solar no período (autoconsumo + injetado), em kWh */
 	energiageradaKwh: number;
-	/** Opcional: substitui sum(valorPago) como custo total de energia (TE+TUSD) */
+	/** Opcional: substitui sum(valorCobrado) como custo total de energia (TE+TUSD) */
 	custoTotalEnergia?: number;
 };
 
@@ -18,7 +18,7 @@ export type UnitResult = {
 	unitId: string;
 	name: string;
 	consumo: number;
-	valorPago: number;
+	valorCobrado: number;
 	custoJusto: number;
 	compensacao: number;
 	cota: number;
@@ -43,7 +43,7 @@ function round2(value: number): number {
 /**
  * Rateio por cota de geração (modelo único).
  *
- * Cada unidade tem o valor cobrado pela distribuidora em sua fatura (valorPago = valor cobrado).
+ * Cada unidade tem o valor cobrado pela distribuidora em sua fatura (valorCobrado).
  * O sistema calcula o acerto financeiro entre elas:
  *
  * energiaRede = consumoTotal − energiaGerada
@@ -74,7 +74,7 @@ export function calcularRateio(input: CalculationInput): CalculationResult {
 
 	// custoTotal: campo global tem precedência sobre soma individual
 	const totalCusto = round2(
-		custoTotalEnergia ?? units.reduce((s, u) => s + u.valorPago, 0)
+		custoTotalEnergia ?? units.reduce((s, u) => s + u.valorCobrado, 0)
 	);
 
 	// Apenas a energia consumida da rede (não coberta pela geração) tem custo
@@ -93,12 +93,12 @@ export function calcularRateio(input: CalculationInput): CalculationResult {
 		// custoJusto: o que esta unidade deveria pagar pelo consumo acima/abaixo da cota
 		const custoJusto = round2(excedente * custoKwh) || 0;
 		// compensacao: diferença entre custo justo e o que já foi pago na fatura
-		const compensacao = round2(custoJusto - unit.valorPago) || 0;
+		const compensacao = round2(custoJusto - unit.valorCobrado) || 0;
 		return {
 			unitId: unit.id,
 			name: unit.name,
 			consumo: unit.consumoKwh,
-			valorPago: unit.valorPago,
+			valorCobrado: unit.valorCobrado,
 			custoJusto,
 			compensacao,
 			cota,
@@ -117,8 +117,8 @@ export function calcularRateio(input: CalculationInput): CalculationResult {
 
 	// Invariante: Σ(compensacao) = totalCusto − Σ(valorCobrado)  (= 0 quando Σ valorCobrado = totalCusto)
 	// Corrige resíduo de arredondamento na unidade de maior |excedente|
-	const sumValorPago = round2(units.reduce((s, u) => s + u.valorPago, 0));
-	const expectedSum = round2(totalCusto - sumValorPago);
+	const sumValorCobrado = round2(units.reduce((s, u) => s + u.valorCobrado, 0));
+	const expectedSum = round2(totalCusto - sumValorCobrado);
 	const sumComp = round2(results.reduce((s, r) => s + r.compensacao, 0));
 	const residual = round2(sumComp - expectedSum);
 	if (residual !== 0) {

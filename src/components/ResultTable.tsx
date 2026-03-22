@@ -77,7 +77,7 @@ export default function ResultTable({ result }: Props) {
 									<Excedente value={row.excedente} />
 								</td>
 								<td className="py-3 text-right text-gray-500 hidden sm:table-cell">
-									{formatCurrency(row.valorPago)}
+									{formatCurrency(row.valorCobrado)}
 								</td>
 								<td className="py-3 text-right text-gray-500 hidden sm:table-cell">
 									{formatCurrency(row.custoJusto)}
@@ -94,7 +94,7 @@ export default function ResultTable({ result }: Props) {
 							<td className="pt-3 text-right font-medium text-gray-500">{formatNumber(result.totalConsumo)} kWh</td>
 							<td className="pt-3 text-right hidden sm:table-cell">—</td>
 							<td className="pt-3 text-right">—</td>
-							<td className="pt-3 text-right font-medium text-gray-500 hidden sm:table-cell">{formatCurrency(result.results.reduce((s, r) => s + r.valorPago, 0))}</td>
+							<td className="pt-3 text-right font-medium text-gray-500 hidden sm:table-cell">{formatCurrency(result.results.reduce((s, r) => s + r.valorCobrado, 0))}</td>
 							<td className="pt-3 text-right font-medium text-gray-500 hidden sm:table-cell">{formatCurrency(result.totalCusto)}</td>
 							<td className="pt-3 pr-1 text-right font-medium text-gray-400">R$&nbsp;0,00</td>
 						</tr>
@@ -121,7 +121,7 @@ export default function ResultTable({ result }: Props) {
 				<div className={`grid gap-3 ${result.results.length === 2 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
 					{result.results.map((row) => {
 						const valorFinal = row.custoJusto;
-						const temDados = row.valorPago > 0;
+						const temDados = row.valorCobrado > 0;
 						return (
 							<div key={row.unitId} className="bg-gray-50 rounded-xl p-3 space-y-2">
 								<p className="text-xs font-semibold text-gray-700 truncate">{row.name}</p>
@@ -130,7 +130,7 @@ export default function ResultTable({ result }: Props) {
 										<>
 											<div className="flex justify-between text-gray-500">
 												<span>Cobrado</span>
-												<span>{formatCurrency(row.valorPago)}</span>
+												<span>{formatCurrency(row.valorCobrado)}</span>
 											</div>
 											<div className={`flex justify-between font-medium ${row.compensacao > 0.005 ? "text-red-500" : row.compensacao < -0.005 ? "text-green-600" : "text-gray-400"}`}>
 												<span>Ajuste</span>

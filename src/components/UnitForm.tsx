@@ -7,7 +7,7 @@ export type UnitInput = {
 	id: string;
 	name: string;
 	consumoKwh: string;
-	valorPago: string;
+	valorCobrado: string;
 };
 
 type PdfStatus = "idle" | "loading" | "done" | "warning" | "error";
@@ -15,12 +15,12 @@ type PdfStatus = "idle" | "loading" | "done" | "warning" | "error";
 type Props = {
 	units: UnitInput[];
 	onChange: (units: UnitInput[]) => void;
-	showValorPago?: boolean;
+	showValorCobrado?: boolean;
 	onPdfParsed?: (unitId: string, bill: ParsedBill) => void;
 	overridePdfStatuses?: Record<string, "idle" | "loading" | "done" | "warning" | "error">;
 };
 
-export default function UnitForm({ units, onChange, showValorPago = true, onPdfParsed, overridePdfStatuses }: Props) {
+export default function UnitForm({ units, onChange, showValorCobrado = true, onPdfParsed, overridePdfStatuses }: Props) {
 	const [showHelp, setShowHelp] = useState(false);
 	const [focusedValorId, setFocusedValorId] = useState<string | null>(null);
 	const [pdfStatuses, setPdfStatuses] = useState<Record<string, PdfStatus>>({});
@@ -29,7 +29,7 @@ export default function UnitForm({ units, onChange, showValorPago = true, onPdfP
 		const id = String(Date.now());
 		onChange([
 			...units,
-			{ id, name: `Unidade ${units.length + 1}`, consumoKwh: "", valorPago: "" },
+			{ id, name: `Unidade ${units.length + 1}`, consumoKwh: "", valorCobrado: "" },
 		]);
 	}
 
@@ -67,7 +67,7 @@ export default function UnitForm({ units, onChange, showValorPago = true, onPdfP
 						? {
 							...u,
 							consumoKwh: data.consumoKwh !== undefined ? String(data.consumoKwh) : u.consumoKwh,
-							valorPago: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorPago,
+							valorCobrado: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorCobrado,
 						}
 						: u
 				)
@@ -85,10 +85,10 @@ export default function UnitForm({ units, onChange, showValorPago = true, onPdfP
 	return (
 		<div className="space-y-3">
 			{/* Header — desktop */}
-			<div className={`hidden sm:grid gap-2 text-xs font-medium text-gray-400 uppercase tracking-wide px-1 ${showValorPago ? "sm:grid-cols-[1fr_130px_130px_130px_32px]" : "sm:grid-cols-[1fr_130px_130px_32px]"}`}>
+			<div className={`hidden sm:grid gap-2 text-xs font-medium text-gray-400 uppercase tracking-wide px-1 ${showValorCobrado ? "sm:grid-cols-[1fr_130px_130px_130px_32px]" : "sm:grid-cols-[1fr_130px_130px_32px]"}`}>
 				<span>Nome</span>
 				<span className="text-right">Consumo total (kWh)</span>
-				{showValorPago && (
+				{showValorCobrado && (
 					<span className="text-right">
 						Valor de energia (TE+TUSD)
 					</span>
@@ -145,7 +145,7 @@ export default function UnitForm({ units, onChange, showValorPago = true, onPdfP
 				return (
 					<div
 						key={unit.id}
-						className={`flex flex-col sm:grid gap-2 items-start sm:items-center bg-gray-50 sm:bg-transparent rounded-lg sm:rounded-none p-3 sm:p-0 ${showValorPago ? "sm:grid-cols-[1fr_130px_130px_130px_32px]" : "sm:grid-cols-[1fr_130px_130px_32px]"}`}
+						className={`flex flex-col sm:grid gap-2 items-start sm:items-center bg-gray-50 sm:bg-transparent rounded-lg sm:rounded-none p-3 sm:p-0 ${showValorCobrado ? "sm:grid-cols-[1fr_130px_130px_130px_32px]" : "sm:grid-cols-[1fr_130px_130px_32px]"}`}
 					>
 						<div className="w-full">
 							<label className="block text-xs text-gray-400 sm:hidden mb-1">
@@ -175,7 +175,7 @@ export default function UnitForm({ units, onChange, showValorPago = true, onPdfP
 							/>
 						</div>
 
-						{showValorPago && (
+						{showValorCobrado && (
 							<div className="w-full sm:w-auto">
 								{/* Mobile label with help button */}
 								<div className="flex items-center justify-between sm:hidden mb-1">
@@ -204,8 +204,8 @@ export default function UnitForm({ units, onChange, showValorPago = true, onPdfP
 									)}
 									<input
 										type="number"
-										value={unit.valorPago}
-										onChange={(e) => updateUnit(unit.id, "valorPago", e.target.value)}
+										value={unit.valorCobrado}
+										onChange={(e) => updateUnit(unit.id, "valorCobrado", e.target.value)}
 										onFocus={() => setFocusedValorId(unit.id)}
 										onBlur={() => setFocusedValorId(null)}
 										placeholder="0,00"
@@ -297,7 +297,7 @@ export default function UnitForm({ units, onChange, showValorPago = true, onPdfP
 				</button>
 
 				{/* Desktop help link — only relevant when valor is shown */}
-				{showValorPago && (
+				{showValorCobrado && (
 					<button
 						type="button"
 						onClick={() => setShowHelp((v) => !v)}

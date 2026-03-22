@@ -6,7 +6,7 @@ describe("calcularRateio", () => {
 		expect(() =>
 			calcularRateio({
 				energiageradaKwh: 100,
-				units: [{ id: "1", name: "A", consumoKwh: 100, valorPago: 50 }],
+				units: [{ id: "1", name: "A", consumoKwh: 100, valorCobrado: 50 }],
 			})
 		).toThrow("Pelo menos 2 unidades");
 	});
@@ -16,8 +16,8 @@ describe("calcularRateio", () => {
 			calcularRateio({
 				energiageradaKwh: 100,
 				units: [
-					{ id: "1", name: "A", consumoKwh: 0, valorPago: 0 },
-					{ id: "2", name: "B", consumoKwh: 0, valorPago: 0 },
+					{ id: "1", name: "A", consumoKwh: 0, valorCobrado: 0 },
+					{ id: "2", name: "B", consumoKwh: 0, valorCobrado: 0 },
 				],
 			})
 		).toThrow("Consumo total não pode ser zero");
@@ -28,8 +28,8 @@ describe("calcularRateio", () => {
 			calcularRateio({
 				energiageradaKwh: 100,
 				units: [
-					{ id: "1", name: "A", consumoKwh: -10, valorPago: 50 },
-					{ id: "2", name: "B", consumoKwh: 100, valorPago: 80 },
+					{ id: "1", name: "A", consumoKwh: -10, valorCobrado: 50 },
+					{ id: "2", name: "B", consumoKwh: 100, valorCobrado: 80 },
 				],
 			})
 		).toThrow("Consumo inválido");
@@ -40,41 +40,41 @@ describe("calcularRateio", () => {
 			calcularRateio({
 				energiageradaKwh: 0,
 				units: [
-					{ id: "1", name: "A", consumoKwh: 300, valorPago: 0 },
-					{ id: "2", name: "B", consumoKwh: 300, valorPago: 0 },
+					{ id: "1", name: "A", consumoKwh: 300, valorCobrado: 0 },
+					{ id: "2", name: "B", consumoKwh: 300, valorCobrado: 0 },
 				],
 			})
 		).toThrow("Energia gerada total");
 	});
 
-	it("custoJusto é independente do valorPago; compensacao é o ajuste", () => {
+	it("custoJusto é independente do valorCobrado; compensacao é o ajuste", () => {
 		// energiaRede = 600-500=100, custoKwh=50/100=0.5
 		// cota=250; A: excedente=200 → custoJusto=100; B: excedente=-100 → custoJusto=-50
 		const result = calcularRateio({
 			energiageradaKwh: 500,
 			custoTotalEnergia: 50,
 			units: [
-				{ id: "1", name: "A", consumoKwh: 450, valorPago: 0 },
-				{ id: "2", name: "B", consumoKwh: 150, valorPago: 0 },
+				{ id: "1", name: "A", consumoKwh: 450, valorCobrado: 0 },
+				{ id: "2", name: "B", consumoKwh: 150, valorCobrado: 0 },
 			],
 		});
 
 		expect(result.results[0].custoJusto).toBeCloseTo(100, 1);
 		expect(result.results[1].custoJusto).toBeCloseTo(-50, 1);
-		// com valorPago=0, compensacao === custoJusto
+		// com valorCobrado=0, compensacao === custoJusto
 		expect(result.results[0].compensacao).toBeCloseTo(100, 1);
 		expect(result.results[1].compensacao).toBeCloseTo(-50, 1);
 	});
 
-	it("invariante: soma(compensacao) === 0 quando valorPago reflete faturas reais", () => {
+	it("invariante: soma(compensacao) === 0 quando valorCobrado reflete faturas reais", () => {
 		// totalCusto = 80+120 = 200; energiaRede = 600-400 = 200; custoKwh = 1.00
 		// cota = 200; excedente_A = +100 → custoJusto = 100; compensacao = 100-80 = +20
 		// excedente_B = +100 → custoJusto = 100; compensacao = 100-120 = -20 → soma = 0
 		const result = calcularRateio({
 			energiageradaKwh: 400,
 			units: [
-				{ id: "1", name: "A", consumoKwh: 300, valorPago: 80 },
-				{ id: "2", name: "B", consumoKwh: 300, valorPago: 120 },
+				{ id: "1", name: "A", consumoKwh: 300, valorCobrado: 80 },
+				{ id: "2", name: "B", consumoKwh: 300, valorCobrado: 120 },
 			],
 		});
 
@@ -89,8 +89,8 @@ describe("calcularRateio", () => {
 			energiageradaKwh: 700,
 			custoTotalEnergia: 0,
 			units: [
-				{ id: "1", name: "A", consumoKwh: 350, valorPago: 0 },
-				{ id: "2", name: "B", consumoKwh: 250, valorPago: 0 },
+				{ id: "1", name: "A", consumoKwh: 350, valorCobrado: 0 },
+				{ id: "2", name: "B", consumoKwh: 250, valorCobrado: 0 },
 			],
 		});
 
@@ -103,9 +103,9 @@ describe("calcularRateio", () => {
 			energiageradaKwh: 900,
 			custoTotalEnergia: 0,
 			units: [
-				{ id: "1", name: "A", consumoKwh: 400, valorPago: 0 },
-				{ id: "2", name: "B", consumoKwh: 300, valorPago: 0 },
-				{ id: "3", name: "C", consumoKwh: 200, valorPago: 0 },
+				{ id: "1", name: "A", consumoKwh: 400, valorCobrado: 0 },
+				{ id: "2", name: "B", consumoKwh: 300, valorCobrado: 0 },
+				{ id: "3", name: "C", consumoKwh: 200, valorCobrado: 0 },
 			],
 		});
 
@@ -124,8 +124,8 @@ describe("calcularRateio", () => {
 			energiageradaKwh: 600,
 			custoTotalEnergia: 300,
 			units: [
-				{ id: "1", name: "A", consumoKwh: 350, valorPago: 0 },
-				{ id: "2", name: "B", consumoKwh: 250, valorPago: 0 },
+				{ id: "1", name: "A", consumoKwh: 350, valorCobrado: 0 },
+				{ id: "2", name: "B", consumoKwh: 250, valorCobrado: 0 },
 			],
 		});
 
@@ -133,12 +133,12 @@ describe("calcularRateio", () => {
 		expect(cotas[0]).toBe(cotas[1]);
 	});
 
-	it("custoTotal via soma de valorPago quando não informado globalmente", () => {
+	it("custoTotal via soma de valorCobrado quando não informado globalmente", () => {
 		const result = calcularRateio({
 			energiageradaKwh: 600,
 			units: [
-				{ id: "1", name: "A", consumoKwh: 350, valorPago: 200 },
-				{ id: "2", name: "B", consumoKwh: 250, valorPago: 160 },
+				{ id: "1", name: "A", consumoKwh: 350, valorCobrado: 200 },
+				{ id: "2", name: "B", consumoKwh: 250, valorCobrado: 160 },
 			],
 		});
 
@@ -150,7 +150,7 @@ describe("calcularRateio", () => {
 			id: String(i + 1),
 			name: `U${i + 1}`,
 			consumoKwh: 100 + i * 37,
-			valorPago: 0,
+			valorCobrado: 0,
 		}));
 
 		const totalConsumo = units.reduce((s, u) => s + u.consumoKwh, 0);
@@ -165,8 +165,8 @@ describe("calcularRateio", () => {
 				energiageradaKwh: 200,
 				custoTotalEnergia: 0,
 				units: [
-					{ id: "1", name: "A", consumoKwh: 300, valorPago: 0 },
-					{ id: "2", name: "B", consumoKwh: 300, valorPago: 0 },
+					{ id: "1", name: "A", consumoKwh: 300, valorCobrado: 0 },
+					{ id: "2", name: "B", consumoKwh: 300, valorCobrado: 0 },
 				],
 			})
 		).toThrow("Custo total de energia deve ser maior que zero");
@@ -178,8 +178,8 @@ describe("calcularRateio", () => {
 			energiageradaKwh: 700,
 			custoTotalEnergia: 0,
 			units: [
-				{ id: "1", name: "A", consumoKwh: 300, valorPago: 0 },
-				{ id: "2", name: "B", consumoKwh: 300, valorPago: 0 },
+				{ id: "1", name: "A", consumoKwh: 300, valorCobrado: 0 },
+				{ id: "2", name: "B", consumoKwh: 300, valorCobrado: 0 },
 			],
 		});
 		expect(result.custoKwh).toBe(0);
@@ -192,8 +192,8 @@ describe("calcularRateio", () => {
 			energiageradaKwh: 500,
 			custoTotalEnergia: 5,
 			units: [
-				{ id: "1", name: "A", consumoKwh: 350, valorPago: 0 },
-				{ id: "2", name: "B", consumoKwh: 250, valorPago: 0 },
+				{ id: "1", name: "A", consumoKwh: 350, valorCobrado: 0 },
+				{ id: "2", name: "B", consumoKwh: 250, valorCobrado: 0 },
 			],
 		});
 		expect(result.warnings.length).toBeGreaterThan(0);
@@ -206,8 +206,8 @@ describe("calcularRateio", () => {
 			energiageradaKwh: 500,
 			custoTotalEnergia: 300,
 			units: [
-				{ id: "1", name: "A", consumoKwh: 350, valorPago: 0 },
-				{ id: "2", name: "B", consumoKwh: 250, valorPago: 0 },
+				{ id: "1", name: "A", consumoKwh: 350, valorCobrado: 0 },
+				{ id: "2", name: "B", consumoKwh: 250, valorCobrado: 0 },
 			],
 		});
 		expect(result.warnings.length).toBeGreaterThan(0);
@@ -218,8 +218,8 @@ describe("calcularRateio", () => {
 		const result = calcularRateio({
 			energiageradaKwh: 400,
 			units: [
-				{ id: "1", name: "A", consumoKwh: 300, valorPago: 80 },
-				{ id: "2", name: "B", consumoKwh: 300, valorPago: 120 },
+				{ id: "1", name: "A", consumoKwh: 300, valorCobrado: 80 },
+				{ id: "2", name: "B", consumoKwh: 300, valorCobrado: 120 },
 			],
 		});
 		// custoKwh = 200/200 = 1.0, dentro do intervalo

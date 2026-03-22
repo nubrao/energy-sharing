@@ -8,8 +8,8 @@ import ResultTable from "@/components/ResultTable";
 import FormulaExplainer from "@/components/FormulaExplainer";
 
 const initialUnits: UnitInput[] = [
-	{ id: "1", name: "Unidade 1", consumoKwh: "", valorPago: "" },
-	{ id: "2", name: "Unidade 2", consumoKwh: "", valorPago: "" },
+	{ id: "1", name: "Unidade 1", consumoKwh: "", valorCobrado: "" },
+	{ id: "2", name: "Unidade 2", consumoKwh: "", valorCobrado: "" },
 ];
 
 function parseNum(raw: string) {
@@ -36,7 +36,7 @@ export default function Home() {
 		geradoraPdfStatus !== "idle" ||
 		energiaGerada !== "" ||
 		custoTotalCota !== "" ||
-		units.some((u) => u.consumoKwh !== "" || u.valorPago !== "");
+		units.some((u) => u.consumoKwh !== "" || u.valorCobrado !== "");
 
 	function computeCustoTotal(map: Record<string, number>): string {
 		const vals = Object.values(map);
@@ -53,7 +53,7 @@ export default function Home() {
 				id: u.id,
 				name: u.name.trim() || `Unidade ${u.id}`,
 				consumoKwh: parseNum(u.consumoKwh),
-				valorPago: parseNum(u.valorPago) || 0,
+				valorCobrado: parseNum(u.valorCobrado) || 0,
 			}));
 
 			const invalidConsumo = domainUnits.find((u) => isNaN(u.consumoKwh));
@@ -115,7 +115,7 @@ export default function Home() {
 							...u,
 							name: "Unidade Geradora",
 							consumoKwh: data.consumoKwh !== undefined ? String(data.consumoKwh) : u.consumoKwh,
-							valorPago: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorPago,
+							valorCobrado: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorCobrado,
 						}
 						: u
 				));
@@ -136,9 +136,9 @@ export default function Home() {
 
 	function handlePdfParsed(unitId: string, bill: ParsedBill) {
 		if (bill.valorEnergia !== undefined) {
-			// Update per-unit valorPago (needed for compensacao = custoJusto − valorPago)
+			// Update per-unit valorCobrado (needed for compensacao = custoJusto − valorCobrado)
 			setUnits(prev => prev.map(u =>
-				u.id === unitId ? { ...u, valorPago: String(bill.valorEnergia) } : u
+				u.id === unitId ? { ...u, valorCobrado: String(bill.valorEnergia) } : u
 			));
 			const newMap = { ...valorEnergiasUpload, [unitId]: bill.valorEnergia };
 			setValorEnergiasUpload(newMap);
@@ -287,7 +287,7 @@ export default function Home() {
 						units={units}
 						onChange={setUnits}
 						onPdfParsed={handlePdfParsed}
-						showValorPago={true}
+						showValorCobrado={true}
 						overridePdfStatuses={overridePdfStatuses}
 					/>
 
