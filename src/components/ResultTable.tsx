@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { type EnergySharingResult, type ExtractUnit } from "@/lib/energy-engine";
 import { formatCurrency, formatNumber } from "@/lib/format";
 
@@ -5,13 +6,43 @@ type Props = {
 	result: EnergySharingResult;
 };
 
+function InfoTip({ text }: { text: string }) {
+	const [open, setOpen] = useState(false);
+
+	return (
+		<span className="relative inline-flex align-middle ml-1">
+			<button
+				type="button"
+				onClick={() => setOpen((v) => !v)}
+				className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-gray-200 hover:bg-blue-100 text-gray-400 hover:text-blue-500 text-[9px] font-bold cursor-pointer select-none transition-colors"
+				aria-label="Saiba mais"
+			>
+				?
+			</button>
+			{open && (
+				<>
+					{/* backdrop para fechar ao clicar fora */}
+					<span
+						className="fixed inset-0 z-10"
+						onClick={() => setOpen(false)}
+					/>
+					<span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-20 w-52 bg-gray-800 text-white text-xs rounded-xl px-3 py-2 leading-relaxed shadow-lg pointer-events-none">
+						{text}
+						<span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-800" />
+					</span>
+				</>
+			)}
+		</span>
+	);
+}
+
 export default function ResultTable({ result }: Props) {
 	return (
 		<div className="space-y-5">
 			{/* Fallback warning */}
 			{result.usedFallback && (
 				<div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-700">
-					⚠ Autoconsumo estimado por fallback (15% da injeção) — possível dessincronismo entre app do inversor e fatura.
+					⚠ Autoconsumo estimado com base em 15% da injeção na rede. Isso acontece quando o total gerado pelo inversor é menor do que a injeção registrada na fatura. Verifique se os dados estão corretos.
 				</div>
 			)}
 
@@ -20,18 +51,22 @@ export default function ResultTable({ result }: Props) {
 				<div className="bg-blue-50 rounded-xl p-3 text-center">
 					<p className="text-xs font-medium text-blue-500 uppercase tracking-wide">Autoconsumo</p>
 					<p className="text-lg font-bold text-blue-800 mt-1">{formatNumber(result.autoconsumo)} kWh</p>
+					<p className="text-[10px] text-blue-400 mt-1 leading-tight">energia gerada e usada antes de ir pra rede</p>
 				</div>
 				<div className="bg-green-50 rounded-xl p-3 text-center">
 					<p className="text-xs font-medium text-green-600 uppercase tracking-wide">Economia Total</p>
 					<p className="text-lg font-bold text-green-800 mt-1">{formatCurrency(result.economiaTotal)}</p>
+					<p className="text-[10px] text-green-500 mt-1 leading-tight">quanto o grupo economizou com a geração solar</p>
 				</div>
 				<div className="bg-green-50 rounded-xl p-3 text-center">
 					<p className="text-xs font-medium text-green-600 uppercase tracking-wide">Benefício / Unidade</p>
 					<p className="text-lg font-bold text-green-800 mt-1">{formatCurrency(result.beneficioPorUnidade)}</p>
+					<p className="text-[10px] text-green-500 mt-1 leading-tight">a parte da economia que cabe a cada unidade</p>
 				</div>
 				<div className="bg-blue-50 rounded-xl p-3 text-center">
 					<p className="text-xs font-medium text-blue-500 uppercase tracking-wide">Total Pago</p>
 					<p className="text-lg font-bold text-blue-800 mt-1">{formatCurrency(result.pagamentoRealTotal)}</p>
+					<p className="text-[10px] text-blue-400 mt-1 leading-tight">soma das faturas líquidas de todas as unidades</p>
 				</div>
 			</div>
 
@@ -41,10 +76,22 @@ export default function ResultTable({ result }: Props) {
 					<thead>
 						<tr className="border-b border-gray-100 text-left text-xs text-gray-400 uppercase tracking-wide">
 							<th className="pb-2 pl-1 font-medium">Unidade</th>
-							<th className="pb-2 font-medium text-right hidden sm:table-cell">Custo Bruto</th>
-							<th className="pb-2 font-medium text-right hidden sm:table-cell">Fatura Líq.</th>
-							<th className="pb-2 font-medium text-right hidden sm:table-cell">Custo Justo</th>
-							<th className="pb-2 pr-1 font-medium text-right">Transferência</th>
+							<th className="pb-2 font-medium text-right hidden sm:table-cell">
+								Custo Bruto
+								<InfoTip text="O que a unidade teria pago se não houvesse geração solar — consumo em kWh multiplicado pela tarifa." />
+							</th>
+							<th className="pb-2 font-medium text-right hidden sm:table-cell">
+								Fatura Líq.
+								<InfoTip text="O que a unidade de fato pagou à distribuidora, sem COSIP e sem juros ou multas." />
+							</th>
+							<th className="pb-2 font-medium text-right hidden sm:table-cell">
+								Custo Justo
+								<InfoTip text="O que a unidade deveria pagar depois de receber sua parte igual da economia solar." />
+							</th>
+							<th className="pb-2 pr-1 font-medium text-right">
+								Transferência
+								<InfoTip text="O acerto entre as unidades. Quem pagou mais do que o justo recebe; quem pagou menos, complementa." />
+							</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -72,11 +119,11 @@ export default function ResultTable({ result }: Props) {
 			<div className="flex flex-wrap gap-4 text-xs text-gray-400 pt-1">
 				<span className="flex items-center gap-1.5">
 					<span className="inline-block w-2 h-2 rounded-full bg-red-400" />
-					A_PAGAR — deve transferir para a outra parte
+					Paga para outra unidade antes de pagar sua fatura
 				</span>
 				<span className="flex items-center gap-1.5">
 					<span className="inline-block w-2 h-2 rounded-full bg-green-500" />
-					A_RECEBER — deve receber da outra parte
+					Recebe de outra unidade antes de pagar sua fatura
 				</span>
 			</div>
 
@@ -90,16 +137,25 @@ export default function ResultTable({ result }: Props) {
 							<div className="space-y-1 text-xs">
 								{u.cosip > 0 && (
 									<div className="flex justify-between text-gray-400">
-										<span>COSIP</span>
+										<span>
+											COSIP
+											<InfoTip text="Contribuição de Iluminação Pública. Cobrança municipal fixa, excluída do rateio — cada unidade paga a sua." />
+										</span>
 										<span>{formatCurrency(u.cosip)}</span>
 									</div>
 								)}
 								<div className="flex justify-between text-gray-500">
-									<span>Fatura líquida</span>
+									<span>
+										Fatura líquida
+										<InfoTip text="O valor da fatura sem COSIP e sem juros ou multas. É o que entra no cálculo do rateio." />
+									</span>
 									<span>{formatCurrency(u.faturaLiquida)}</span>
 								</div>
 								<div className="flex justify-between text-gray-500">
-									<span>Custo justo</span>
+									<span>
+										Custo justo
+										<InfoTip text="O que esta unidade deveria pagar com o benefício solar dividido igualmente entre todas." />
+									</span>
 									<span>{formatCurrency(u.custoJusto)}</span>
 								</div>
 								<div className={`border-t border-gray-200 pt-1 flex justify-between font-semibold ${u.status === "A_PAGAR" ? "text-red-500" : u.status === "A_RECEBER" ? "text-green-600" : "text-gray-400"}`}>

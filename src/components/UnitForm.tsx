@@ -148,7 +148,7 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 				return (
 					<div
 						key={unit.id}
-						className={`flex flex-col sm:grid gap-2 items-start sm:items-center rounded-lg sm:rounded-none p-3 sm:p-0 sm:grid-cols-[1fr_110px_110px_110px_110px_32px] ${isGeradora ? "bg-green-50 sm:bg-green-50/60 border border-green-100 sm:border-0 sm:border-b sm:border-green-100" : "bg-gray-50 sm:bg-transparent"}`}
+						className="flex flex-col sm:grid gap-2 items-start sm:items-center sm:grid-cols-[1fr_110px_110px_110px_110px_32px] bg-gray-50 sm:bg-transparent rounded-lg sm:rounded-none p-3 sm:p-0"
 					>
 						<div className="w-full">
 							<label className="block text-xs text-gray-400 sm:hidden mb-1">
