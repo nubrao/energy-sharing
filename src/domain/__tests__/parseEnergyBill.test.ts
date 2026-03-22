@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseEnergyBill } from "../parseEnergyBill";
+import { parseEnergyBill, extractTariff, extractCosip } from "../parseEnergyBill";
 
 // Helpers para montar textos de fatura simulados
 function makeBill(parts: string[]): string {
@@ -302,5 +302,86 @@ describe("parseEnergyBill", () => {
 	it("tipoUnidade: receptora quando texto não indica geração", () => {
 		const result = parseEnergyBill("Consumo kWh 300 TE + TUSD R$ 180,00");
 		expect(result.tipoUnidade).toBe("receptora");
+	});
+});
+
+describe("extractTariff", () => {
+	it("soma preços unitários TE + TUSD da primeira faixa", () => {
+		const text =
+			"(0D) Consumo TE KWH 150,000 0,396432 59,46\n" +
+			"(0E) Consumo TUSD KWH 150,000 0,460250 69,04";
+		expect(extractTariff(text)).toBeCloseTo(0.856682, 4);
+	});
+
+	it("captura tarifa com colunas concatenadas no texto extraído do PDF", () => {
+		const text =
+			"(0D) Consumo TE KWH150,0000,37393356,09\n" +
+			"(0E) Consumo TUSD KWH150,0000,43406765,11";
+		expect(extractTariff(text)).toBeCloseTo(0.808, 3);
+	});
+
+	it("retorna undefined quando não há linhas 0D/0E", () => {
+		expect(extractTariff("Consumo kWh 350")).toBeUndefined();
+	});
+
+	it("usa média das faixas TE e TUSD quando há múltiplas faixas", () => {
+		// avgTE = (0,4 + 0,44) / 2 = 0,42
+		// avgTUSD = (0,46 + 0,50) / 2 = 0,48
+		// resultado = 0,42 + 0,48 = 0,90
+		const text =
+			"(0D) Consumo TE KWH 100,000 0,400000 40,00\n" +
+			"(0D) Consumo TE KWH 200,000 0,440000 88,00\n" +
+			"(0E) Consumo TUSD KWH 100,000 0,460000 46,00\n" +
+			"(0E) Consumo TUSD KWH 200,000 0,500000 100,00";
+		const result = extractTariff(text);
+		expect(result).not.toBeUndefined();
+		expect(result!).toBeCloseTo(0.90, 4);
+	});
+
+	it("retorna undefined quando só TE é encontrado (sem TUSD)", () => {
+		const text = "(0D)  CONSUMO  TE  KWH  500,000  0,396432  198,22";
+		const result = extractTariff(text);
+		expect(result).toBeUndefined();
+	});
+});
+
+describe("extractCosip", () => {
+	it("formato Celesc (C0) com valores em linhas separadas", () => {
+		const text = "(C0) COSIP Municipal\n0,000\n0,000000\n32,94\n0,00\n0,00";
+		expect(extractCosip(text)).toBeCloseTo(32.94, 2);
+	});
+
+	it("formato Celesc (C0) com colunas concatenadas (sem espaços)", () => {
+		// Formato real do pdf-parse: qty(3dec)+price(6dec)+valor(2dec) colados
+		const text = "(C0) COSIP Municipal\n0,0000,00000032,940,000,000,000,000,000000";
+		expect(extractCosip(text)).toBeCloseTo(32.94, 2);
+	});
+
+	it("formato inline (C0) em uma única linha", () => {
+		const text = "(C0) COSIP Municipal 0,000 0,000000 12,50 0,00";
+		expect(extractCosip(text)).toBeCloseTo(12.5, 2);
+	});
+
+	it("retorna 0 quando COSIP existe mas valor é zero", () => {
+		const text = "(C0) COSIP Municipal\n0,0000,00000032,940,000,000,000,000,000000".replace("32,94", "0,00");
+		expect(extractCosip(text)).toBe(0);
+	});
+
+	it("não captura números errados de outras linhas quando qty/price não são zero", () => {
+		const text = "(C0) COSIP Municipal\n590\n213\n800";
+		expect(extractCosip(text)).toBeUndefined();
+	});
+
+	it("não captura telefone 0800 da linha de iluminação pública", () => {
+		const text = "Iluminação pública: Municipio - 0800 000-0000";
+		expect(extractCosip(text)).toBeUndefined();
+	});
+
+	it("fallback genérico: 'COSIP R$ 15,30'", () => {
+		expect(extractCosip("COSIP R$ 15,30")).toBeCloseTo(15.3, 2);
+	});
+
+	it("retorna undefined quando não há COSIP", () => {
+		expect(extractCosip("Consumo kWh 350 Valor R$ 200,00")).toBeUndefined();
 	});
 });

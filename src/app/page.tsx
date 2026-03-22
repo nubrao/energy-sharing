@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { calcularRateio, type CalculationResult } from "@/domain/rateio";
+import { calculateEnergySharing, type EnergySharingResult, EnergyDataSchema } from "@/lib/energy-engine";
 import UnitForm, { type UnitInput } from "@/components/UnitForm";
 import type { ParsedBill } from "@/domain/parseEnergyBill";
 import ResultTable from "@/components/ResultTable";
 import FormulaExplainer from "@/components/FormulaExplainer";
 
 const initialUnits: UnitInput[] = [
-	{ id: "1", name: "Unidade 1", consumoKwh: "", valorCobrado: "" },
-	{ id: "2", name: "Unidade 2", consumoKwh: "", valorCobrado: "" },
+	{ id: "geradora", name: "Geradora", consumoBruto: "", cosip: "", valorFatura: "" },
+	{ id: "2", name: "Unidade 1", consumoBruto: "", cosip: "", valorFatura: "" },
 ];
 
 function parseNum(raw: string) {
@@ -18,58 +18,94 @@ function parseNum(raw: string) {
 
 export default function Home() {
 	const [units, setUnits] = useState<UnitInput[]>(initialUnits);
-	const [result, setResult] = useState<CalculationResult | null>(null);
+	const [result, setResult] = useState<EnergySharingResult | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [showDetails, setShowDetails] = useState(false);
-	const [energiaGerada, setEnergiaGerada] = useState("");
-	const [custoTotalCota, setCustoTotalCota] = useState("");
+	// Geradora
+	const [geracaoApp, setGeracaoApp] = useState("");
+	const [injecaoRede, setInjecaoRede] = useState("");
+	const [precoKwh, setPrecoKwh] = useState("");
 	const [geradoraPdfStatus, setGeradoraPdfStatus] = useState<"idle" | "loading" | "done" | "warning" | "error">("idle");
-	const [valorEnergiasUpload, setValorEnergiasUpload] = useState<Record<string, number>>({});
-	const [overridePdfStatuses, setOverridePdfStatuses] = useState<Record<string, "idle" | "loading" | "done" | "warning" | "error">>({})
 	const [pdfWarnings, setPdfWarnings] = useState<string[]>([]);
 	const [calcWarnings, setCalcWarnings] = useState<string[]>([]);
+	const [resetKey, setResetKey] = useState(0);
 
 	const hasData =
 		result !== null ||
 		pdfWarnings.length > 0 ||
 		calcWarnings.length > 0 ||
 		geradoraPdfStatus !== "idle" ||
-		energiaGerada !== "" ||
-		custoTotalCota !== "" ||
-		units.some((u) => u.consumoKwh !== "" || u.valorCobrado !== "");
-
-	function computeCustoTotal(map: Record<string, number>): string {
-		const vals = Object.values(map);
-		if (vals.length === 0) return "";
-		return String(Math.round(vals.reduce((s, v) => s + v, 0) * 100) / 100);
-	}
+		geracaoApp !== "" ||
+		injecaoRede !== "" ||
+		precoKwh !== "" ||
+		units.some((u) => u.consumoBruto !== "" || u.valorFatura !== "");
 
 	function handleCalculate() {
 		setError(null);
 		setCalcWarnings([]);
 
 		try {
-			const domainUnits = units.map((u) => ({
-				id: u.id,
-				name: u.name.trim() || `Unidade ${u.id}`,
-				consumoKwh: parseNum(u.consumoKwh),
-				valorCobrado: parseNum(u.valorCobrado) || 0,
-			}));
+			const geracaoAppNum = parseNum(geracaoApp);
+			if (isNaN(geracaoAppNum) || geracaoAppNum <= 0)
+				throw new Error("Informe a geração total do inversor (kWh)");
 
-			const invalidConsumo = domainUnits.find((u) => isNaN(u.consumoKwh));
-			if (invalidConsumo) throw new Error(`Consumo inválido em "${invalidConsumo.name}"`);
+			const precoKwhNum = parseNum(precoKwh);
+			if (isNaN(precoKwhNum) || precoKwhNum <= 0)
+				throw new Error("Informe a tarifa de energia (R$/kWh)");
 
-			const energiageradaKwh = parseNum(energiaGerada);
-			if (isNaN(energiageradaKwh) || energiageradaKwh <= 0)
-				throw new Error("Informe a energia gerada total (kWh)");
+			if (units.length < 2)
+				throw new Error("Adicione pelo menos uma unidade receptora");
 
-			const custoTotal = custoTotalCota ? parseNum(custoTotalCota) : undefined;
-			if (custoTotal !== undefined && isNaN(custoTotal))
-				throw new Error("Custo total inválido");
+			const geradoraUnit = units[0];
+			const consumoRedeNum = parseNum(geradoraUnit.consumoBruto);
+			if (isNaN(consumoRedeNum) || consumoRedeNum < 0)
+				throw new Error("Consumo da rede da geradora inválido");
 
-			const rateioResult = calcularRateio({ units: domainUnits, energiageradaKwh, custoTotalEnergia: custoTotal });
+			const injecaoRedeNum = parseNum(injecaoRede);
+			if (isNaN(injecaoRedeNum) || injecaoRedeNum < 0)
+				throw new Error("Energia injetada inválida");
+
+			const valorFaturaGNum = parseNum(geradoraUnit.valorFatura) || 0;
+
+			const today = new Date().toISOString();
+			const parsed = EnergyDataSchema.safeParse({
+				inicioCiclo: today,
+				fimCiclo: today,
+				inicioGeracao: today,
+				configuracaoRateio: "IGUALITARIO",
+				geracaoApp: geracaoAppNum,
+				precoKwh: precoKwhNum,
+				unidadeGeradora: {
+					id: geradoraUnit.id,
+					nome: geradoraUnit.name || "Geradora",
+					consumoRede: consumoRedeNum,
+					injecaoRede: injecaoRedeNum,
+					valorFatura: valorFaturaGNum,
+					cosip: parseNum(geradoraUnit.cosip) || 0,
+				},
+				unidadesReceptoras: units.slice(1).map((u, i) => {
+					const consumoBrutoNum = parseNum(u.consumoBruto);
+					if (isNaN(consumoBrutoNum) || consumoBrutoNum < 0)
+						throw new Error(`Consumo inválido em "${u.name || `Unidade ${i + 1}`}"`);
+					return {
+						id: u.id,
+						nome: u.name.trim() || `Unidade ${u.id}`,
+						consumoBruto: consumoBrutoNum,
+						cosip: parseNum(u.cosip) || 0,
+						valorFatura: parseNum(u.valorFatura) || 0,
+					};
+				}),
+			});
+
+			if (!parsed.success) {
+				throw new Error(parsed.error.issues[0]?.message ?? "Dados inválidos");
+			}
+
+			const rateioResult = calculateEnergySharing(parsed.data);
 			setResult(rateioResult);
-			if (rateioResult.warnings.length > 0) setCalcWarnings(rateioResult.warnings);
+			if (rateioResult.usedFallback) {
+				setCalcWarnings(["Autoconsumo estimado por fallback (15% da injeção) — verifique dessincronismo entre o app do inversor e a fatura."]);
+			}
 		} catch (e) {
 			setResult(null);
 			setError(e instanceof Error ? e.message : "Erro no cálculo");
@@ -81,7 +117,6 @@ export default function Home() {
 			setGeradoraPdfStatus("error");
 			return;
 		}
-		// Limpa o aviso anterior antes de processar o novo PDF
 		setPdfWarnings((prev) => prev.filter((w) => !w.toLowerCase().includes("geradora")));
 		setGeradoraPdfStatus("loading");
 		const body = new FormData();
@@ -93,39 +128,26 @@ export default function Home() {
 				setGeradoraPdfStatus("error");
 				return;
 			}
-			// energiaInjetada (CELESC) = energia distribuída às consumidoras
-			// energiaGerada (outros formatos) = produção total dos painéis
-			const gerada = data.energiaInjetada ?? data.energiaGerada;
-			if (gerada !== undefined) setEnergiaGerada(String(gerada));
+			if (data.energiaInjetada !== undefined) setInjecaoRede(String(data.energiaInjetada));
+			if (data.energiaGerada !== undefined) setGeracaoApp(String(data.energiaGerada));
+			else if (data.energiaInjetada !== undefined) setGeracaoApp(String(data.energiaInjetada));
+			setUnits(prev => prev.map((u, i) => {
+				if (i !== 0) return u;
+				return {
+					...u,
+					consumoBruto: data.consumoKwh !== undefined ? String(data.consumoKwh) : u.consumoBruto,
+					valorFatura: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorFatura,
+					cosip: data.cosip !== undefined ? String(data.cosip) : u.cosip,
+				};
+			}));
 
-			// Avisa se a fatura enviada para a geradora não indica produção própria
+			if (data.precoKwh !== undefined && precoKwh === "") setPrecoKwh(String(data.precoKwh));
+
 			if (data.tipoUnidade === "receptora") {
 				setPdfWarnings((prev) => [
 					...prev,
-					"A fatura da Unidade Geradora não indica produção de energia (sem 'Energia Gerada'). Verifique se enviou a fatura correta.",
+					"A fatura da Unidade Geradora não indica produção de energia. Verifique se enviou a fatura correta.",
 				]);
-			}
-
-			// Fill first unit row with geradora's own consumption + valor (avoids double upload)
-			if (units.length > 0) {
-				const u0id = units[0].id;
-				setUnits(units.map((u, i) =>
-					i === 0
-						? {
-							...u,
-							name: "Unidade Geradora",
-							consumoKwh: data.consumoKwh !== undefined ? String(data.consumoKwh) : u.consumoKwh,
-							valorCobrado: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorCobrado,
-						}
-						: u
-				));
-				// Track valorEnergia and auto-sum custo total
-				const newMap = { ...valorEnergiasUpload };
-				if (data.valorEnergia !== undefined) newMap[u0id] = data.valorEnergia;
-				setValorEnergiasUpload(newMap);
-				setCustoTotalCota(computeCustoTotal(newMap));
-				// Mark first unit row status (no need to upload again)
-				setOverridePdfStatuses(prev => ({ ...prev, [u0id]: data.confidence < 0.5 ? "warning" : "done" }));
 			}
 
 			setGeradoraPdfStatus(data.confidence < 0.5 ? "warning" : "done");
@@ -135,22 +157,26 @@ export default function Home() {
 	}
 
 	function handlePdfParsed(unitId: string, bill: ParsedBill) {
-		if (bill.valorEnergia !== undefined) {
-			// Update per-unit valorCobrado (needed for compensacao = custoJusto − valorCobrado)
-			setUnits(prev => prev.map(u =>
-				u.id === unitId ? { ...u, valorCobrado: String(bill.valorEnergia) } : u
-			));
-			const newMap = { ...valorEnergiasUpload, [unitId]: bill.valorEnergia };
-			setValorEnergiasUpload(newMap);
-			setCustoTotalCota(computeCustoTotal(newMap));
+		setUnits(prev => prev.map(u => {
+			if (u.id !== unitId) return u;
+			return {
+				...u,
+				consumoBruto: bill.consumoKwh !== undefined ? String(bill.consumoKwh) : u.consumoBruto,
+				valorFatura: bill.valorEnergia !== undefined ? String(bill.valorEnergia) : u.valorFatura,
+				cosip: bill.cosip !== undefined ? String(bill.cosip) : u.cosip,
+			};
+		}));
+		// Auto-fill tarifa from receptora bills (skip geradora unit — its valorEnergia is post-solar-offset)
+		if (unitId !== "geradora" && bill.tipoUnidade === "receptora" && precoKwh === "") {
+			if (bill.precoKwh !== undefined) {
+				setPrecoKwh(String(bill.precoKwh));
+			}
 		}
-		// Avisa se a fatura indica geração própria; remove o aviso se a nova fatura estiver correta
-		if (bill.tipoUnidade === "geradora") {
+		if (bill.tipoUnidade === "geradora" && unitId !== "geradora") {
 			const unitName = units.find(u => u.id === unitId)?.name || `Unidade ${unitId}`;
 			const msg = `A fatura de "${unitName}" indica geração de energia própria. Se esta é a unidade geradora, carregue sua fatura na seção acima.`;
 			setPdfWarnings(prev => [...prev.filter(w => !w.includes(`"${unitName}"`)), msg]);
-		} else {
-			// Fatura correta (receptora) — remove qualquer aviso anterior desta unidade
+		} else if (bill.tipoUnidade !== "geradora") {
 			setPdfWarnings(prev => prev.filter(w => !w.includes(`"${units.find(u => u.id === unitId)?.name || `Unidade ${unitId}`}"`)));
 		}
 	}
@@ -159,13 +185,13 @@ export default function Home() {
 		setUnits(initialUnits);
 		setResult(null);
 		setError(null);
-		setEnergiaGerada("");
-		setCustoTotalCota("");
+		setGeracaoApp("");
+		setInjecaoRede("");
+		setPrecoKwh("");
 		setGeradoraPdfStatus("idle");
-		setValorEnergiasUpload({});
-		setOverridePdfStatuses({});
 		setPdfWarnings([]);
 		setCalcWarnings([]);
+		setResetKey(k => k + 1);
 	}
 
 	return (
@@ -195,6 +221,21 @@ export default function Home() {
 								Limpar tudo
 							</button>
 						)}
+					</div>
+
+					<UnitForm
+						key={resetKey}
+						units={units}
+						onChange={setUnits}
+						onPdfParsed={handlePdfParsed}
+						overridePdfStatuses={{ geradora: geradoraPdfStatus }}
+						pdfInputIdOverrides={{ geradora: "pdf-geradora" }}
+					/>
+
+					{/* Parâmetros da Geração separator */}
+					<div className="flex items-center gap-2">
+						<p className="text-xs font-medium text-gray-400 uppercase tracking-wide shrink-0">Parâmetros da Geração</p>
+						<div className="flex-1 border-t border-gray-100" />
 					</div>
 
 					{/* Unidade Geradora */}
@@ -239,57 +280,54 @@ export default function Home() {
 							</div>
 						</div>
 
-						<div className="grid sm:grid-cols-2 gap-3">
+						<div className="grid sm:grid-cols-3 gap-3">
 							<div>
 								<label className="block text-xs font-medium text-green-700 mb-1">
-									Energia gerada total (kWh) <span className="text-red-400">*</span>
+									Geração total do inversor (kWh) <span className="text-red-400">*</span>
 								</label>
 								<input
 									type="number"
-									value={energiaGerada}
-									onChange={(e) => setEnergiaGerada(e.target.value)}
-									placeholder="600"
-									min="0"
-									step="0.1"
-									className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
-								/>
-								<p className="text-xs text-green-600 mt-1">Total gerado no período (inclui consumo direto + injetado)</p>
-							</div>
-							<div>
-								<label className="block text-xs font-medium text-green-700 mb-1">
-									Custo total de energia — TE+TUSD (R$)
-								</label>
-								<input
-									type="number"
-									value={custoTotalCota}
-									onChange={(e) => setCustoTotalCota(e.target.value)}
-									placeholder="Soma das faturas"
+									value={geracaoApp}
+									onChange={(e) => setGeracaoApp(e.target.value)}
+									placeholder="801"
 									min="0"
 									step="0.01"
 									className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
 								/>
-								<p className="text-xs text-green-600 mt-1">
-									{Object.keys(valorEnergiasUpload).length > 0
-										? "Calculado automaticamente pelas faturas anexadas"
-										: "Opcional — se não informado, soma os valores das faturas"}
-								</p>
+								<p className="text-xs text-green-600 mt-1">App do inversor — total gerado no período</p>
+							</div>
+							<div>
+								<label className="block text-xs font-medium text-green-700 mb-1">
+									Energia injetada na rede (kWh) <span className="text-red-400">*</span>
+								</label>
+								<input
+									type="number"
+									value={injecaoRede}
+									onChange={(e) => setInjecaoRede(e.target.value)}
+									placeholder="651"
+									min="0"
+									step="0.01"
+									className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
+								/>
+								<p className="text-xs text-green-600 mt-1">Fatura da geradora — injetado à distribuidora</p>
+							</div>
+							<div>
+								<label className="block text-xs font-medium text-green-700 mb-1">
+									Tarifa média (R$/kWh) <span className="text-red-400">*</span>
+								</label>
+								<input
+									type="number"
+									value={precoKwh}
+									onChange={(e) => setPrecoKwh(e.target.value)}
+									placeholder="0.844"
+									min="0"
+									step="0.001"
+									className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
+								/>
+								<p className="text-xs text-green-600 mt-1">TE + TUSD combinados por kWh</p>
 							</div>
 						</div>
 					</div>
-
-					{/* Unidades Consumidoras separator */}
-					<div className="flex items-center gap-2">
-						<p className="text-xs font-medium text-gray-400 uppercase tracking-wide shrink-0">Unidades Consumidoras</p>
-						<div className="flex-1 border-t border-gray-100" />
-					</div>
-
-					<UnitForm
-						units={units}
-						onChange={setUnits}
-						onPdfParsed={handlePdfParsed}
-						showValorCobrado={true}
-						overridePdfStatuses={overridePdfStatuses}
-					/>
 
 					{error && (
 						<p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
@@ -309,9 +347,13 @@ export default function Home() {
 
 					<button
 						onClick={handleCalculate}
-						className="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold py-2.5 px-4 rounded-xl transition-colors"
+						disabled={geradoraPdfStatus === "idle"}
+						className={`w-full font-semibold py-2.5 px-4 rounded-xl transition-colors ${geradoraPdfStatus === "idle"
+								? "bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200"
+								: "bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white"
+							}`}
 					>
-						Calcular Rateio
+						{geradoraPdfStatus === "idle" ? "Envie a fatura da geradora para calcular" : "Calcular Rateio"}
 					</button>
 				</section>
 
@@ -335,24 +377,29 @@ export default function Home() {
 								<div className="mt-3 space-y-2">
 									<div className="bg-gray-50 rounded-xl p-4 space-y-2 text-sm text-gray-500">
 										<div className="flex justify-between">
-											<span>Consumo total</span>
-											<span className="font-medium text-gray-700">{result.totalConsumo} kWh</span>
+											<span>Autoconsumo</span>
+											<span className="font-medium text-gray-700">{result.autoconsumo} kWh</span>
 										</div>
 										<div className="flex justify-between">
-											<span>Custo total de energia</span>
-											<span className="font-medium text-gray-700">R$ {result.totalCusto.toFixed(2)}</span>
+											<span>Custo bruto total</span>
+											<span className="font-medium text-gray-700">R$ {result.consumoBrutoTotal.toFixed(2)}</span>
 										</div>
 										<div className="flex justify-between">
-											<span>Custo médio por kWh</span>
-											<span className="font-medium text-gray-700">R$ {result.custoKwh.toFixed(4)}</span>
+											<span>Economia total</span>
+											<span className="font-medium text-green-700">R$ {result.economiaTotal.toFixed(2)}</span>
+										</div>
+										<div className="flex justify-between">
+											<span>Benefício por unidade</span>
+											<span className="font-medium text-gray-700">R$ {result.beneficioPorUnidade.toFixed(2)}</span>
 										</div>
 									</div>
 									<div className="bg-gray-50 rounded-xl p-4 font-mono text-xs text-gray-400 space-y-1">
-										<p>energiaRede = {result.totalConsumo} − {result.energiageradaKwh} = {(result.totalConsumo - result.energiageradaKwh).toFixed(2)} kWh</p>
-										<p>custoKwh = {result.totalCusto.toFixed(2)} ÷ {(result.totalConsumo - result.energiageradaKwh).toFixed(2)} = R$ {result.custoKwh.toFixed(4)}/kWh</p>
-										<p>cota = {result.energiageradaKwh} ÷ {result.results.length} = {(result.energiageradaKwh / result.results.length).toFixed(2)} kWh</p>
-										<p>excedente = consumo − cota</p>
-										<p>compensação = excedente × custoKwh</p>
+										<p>autoconsumo = geracaoApp − injecaoRede</p>
+										<p>custoBruto[u] = consumo[u] × precoKwh</p>
+										<p>economiaTotal = consumoBrutoTotal − pagamentoRealTotal</p>
+										<p>beneficio = economiaTotal ÷ {result.extratoUnidades.length} unidades</p>
+										<p>custoJusto[u] = custoBruto[u] − beneficio</p>
+										<p>transferencia[u] = faturaLiquida[u] − custoJusto[u]</p>
 									</div>
 								</div>
 							)}

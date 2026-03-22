@@ -2,126 +2,128 @@ export default function FormulaExplainer() {
 	return (
 		<section className="bg-gray-50 rounded-2xl p-5 space-y-4 border border-gray-100">
 			<h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
-				Como funciona o rateio por cota
+				Como o rateio funciona
 			</h3>
 
 			<p className="text-sm text-gray-500">
-				Cada unidade recebe uma fatura separada da distribuidora. Mas como todas
-				compartilham a mesma geração solar, o valor cobrado em cada fatura nem sempre
-				reflete o uso real de cada uma. O rateio calcula{" "}
-				<strong className="text-gray-700">o acerto financeiro entre as unidades</strong>{" "}
-				— quem deve transferir quanto para quem — antes de cada uma pagar sua fatura.
+				Todas as unidades compartilham a mesma geração solar, mas cada uma recebe uma
+				fatura diferente da distribuidora. O rateio descobre{" "}
+				<strong className="text-gray-700">quanto cada unidade deveria ter pago</strong>{" "}
+				se o benefício da energia solar fosse dividido em partes iguais, e então
+				calcula quem precisa transferir dinheiro para quem antes de cada um pagar sua
+				conta.
 			</p>
 
-			<ol className="space-y-2.5 text-sm text-gray-600">
+			<ol className="space-y-3 text-sm text-gray-600">
 				<li className="flex gap-2.5">
 					<span className="shrink-0 font-bold text-blue-400">1.</span>
 					<span>
-						Calculamos o quanto de energia veio da <strong className="text-gray-700">rede elétrica</strong>:
-						consumo total − energia gerada pelos painéis. Só essa parte tem custo — a
-						energia solar já está incluída nas faturas de cada unidade.
+						Primeiro calculamos o{" "}
+						<strong className="text-gray-700">autoconsumo</strong>: a energia que os
+						painéis geraram e que a própria unidade geradora usou antes de injetar o
+						restante na rede. É simples: geração total do inversor menos o que foi
+						injetado na rede.
 					</span>
 				</li>
 				<li className="flex gap-2.5">
 					<span className="shrink-0 font-bold text-blue-400">2.</span>
 					<span>
-						Descobrimos o <strong className="text-gray-700">preço por kWh da rede</strong>:
-						somamos os valores de energia (TE + TUSD) de todas as faturas e dividimos
-						pela energia que veio da rede. Esse é o custo real de cada kWh consumido além
-						do que os painéis produziram.
+						Com isso, calculamos o{" "}
+						<strong className="text-gray-700">custo bruto</strong> de cada unidade: o
+						quanto ela teria pago se não existisse nenhum desconto solar. É só pegar o
+						consumo de kWh da unidade e multiplicar pela tarifa média informada. Esse
+						valor representa o cenário hipotético "sem geração distribuída".
 					</span>
 				</li>
 				<li className="flex gap-2.5">
 					<span className="shrink-0 font-bold text-blue-400">3.</span>
 					<span>
-						A <strong className="text-gray-700">cota</strong> é a fatia de geração solar
-						que cabe a cada unidade: energia gerada ÷ número de unidades. Todas recebem
-						partes iguais. <br />
-						O <strong className="text-gray-700">excedente</strong> = consumo
-						da unidade − cota. <br />
-						Saldo <strong className="text-gray-700">positivo</strong>: consumiu mais do que sua cota solar.<br />
-						Saldo <strong className="text-gray-700">negativo</strong>: consumiu menos.
+						Comparamos o custo bruto total de todas as unidades com o que elas{" "}
+						<em>de fato pagaram</em> (fatura líquida, sem COSIP e sem juros). A diferença
+						é a <strong className="text-gray-700">economia total</strong> que a geração
+						solar trouxe para o grupo. Essa economia é dividida em partes iguais: cada
+						unidade tem direito ao mesmo benefício.
 					</span>
 				</li>
 				<li className="flex gap-2.5">
 					<span className="shrink-0 font-bold text-blue-400">4.</span>
 					<span>
-						O <strong className="text-gray-700">custo justo</strong> = excedente × preço/kWh —
-						quanto cada unidade deveria pagar à rede com base no seu uso real.
+						O <strong className="text-gray-700">custo justo</strong> de cada unidade é o
+						custo bruto dela menos a fatia igual da economia. É o valor que ela deveria
+						ter pago com o benefício solar dividido corretamente.
 					</span>
 				</li>
 				<li className="flex gap-2.5">
 					<span className="shrink-0 font-bold text-blue-400">5.</span>
 					<span>
-						A <strong className="text-gray-700">compensação</strong> = custo justo − valor
-						da fatura. Como o valor cobrado pela distribuidora em cada fatura nem sempre
-						bate com o uso real, a compensação é o{" "}
-						<em>ajuste entre as unidades</em>:{" "}
-						<strong className="text-gray-700">positivo</strong> = esta unidade deve
-						repassar esse valor a outra;{" "}
-						<strong className="text-gray-700">negativo</strong> = esta unidade deve receber
-						de outra. A soma de todas as compensações é sempre zero.
+						Por fim, comparamos o que cada unidade{" "}
+						<strong className="text-gray-700">pagou de verdade</strong> (fatura líquida)
+						com o que ela <strong className="text-gray-700">deveria ter pago</strong>{" "}
+						(custo justo). Se pagou mais do que o justo, ela recebe de volta. Se pagou
+						menos, ela completa a diferença para outra unidade. A soma de todas as
+						transferências é sempre zero: ninguém ganha nem perde além do que é justo.
 					</span>
 				</li>
 			</ol>
 
 			<div className="bg-white border border-gray-200 rounded-lg p-3 font-mono text-xs text-gray-400 space-y-1">
-				<p>energiaRede = consumoTotal − energiaGerada</p>
-				<p>custoKwh = custoTotal / energiaRede</p>
-				<p>cota = energiaGerada / nUnidades</p>
-				<p>excedente = consumo − cota</p>
-				<p>custoJusto = excedente × custoKwh</p>
-				<p>compensação = custoJusto − valorDaFatura</p>
-				<p className="text-gray-300 pt-1">∑ compensação = 0 (invariante)</p>
+				<p>autoconsumo = geracaoApp - injecaoRede</p>
+				<p>custoBruto[u] = consumo[u] × precoKwh</p>
+				<p>economiaTotal = soma(custoBruto) - soma(faturaLiquida)</p>
+				<p>beneficio = economiaTotal ÷ nUnidades</p>
+				<p>custoJusto[u] = custoBruto[u] - beneficio</p>
+				<p>transferencia[u] = faturaLiquida[u] - custoJusto[u]</p>
+				<p className="text-gray-300 pt-1">∑ transferencia = 0 (invariante)</p>
 			</div>
 
-			<p className="text-xs text-gray-400">
-				<strong>Consumo total (kWh):</strong> informe o consumo bruto da unidade,
-				antes de qualquer desconto de geração distribuída. Esse número aparece na
-				fatura como &ldquo;Energia Ativa&rdquo;, &ldquo;Total Consumido&rdquo; ou
-				similar — é a leitura do medidor, não o valor após compensação solar.
-			</p>
-
-			<div className="border-t border-gray-100 pt-4 space-y-2.5">
+			<div className="border-t border-gray-100 pt-4 space-y-3">
 				<h4 className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
-					Como encontrar o valor de energia na fatura?
+					O que preencher em cada campo
 				</h4>
-				<ul className="space-y-2 text-sm text-gray-500">
-					<li className="flex gap-2">
-						<span className="shrink-0 text-gray-300">›</span>
-						<span>
-							O campo <strong className="text-gray-600">Valor da fatura (R$)</strong> deve
-							ser o valor de energia cobrado pela distribuidora — a parte de{" "}
-							<strong className="text-gray-600">TE + TUSD</strong> (tarifa de energia +
-							tarifa de uso do sistema de distribuição). Esses são os únicos itens que
-							entram no rateio.
-						</span>
-					</li>
-					<li className="flex gap-2">
-						<span className="shrink-0 text-gray-300">›</span>
-						<span>
-							A fatura pode ter <strong className="text-gray-600">várias linhas</strong> de
-							TE e TUSD — por faixas de consumo ou tipo de tarifa. Some todas elas para
-							chegar ao valor total de energia daquela unidade.
-						</span>
-					</li>
-					<li className="flex gap-2">
-						<span className="shrink-0 text-gray-300">›</span>
-						<span>
-							Se houver compensação solar já aplicada pela distribuidora, o{" "}
-							<strong className="text-gray-600">subtotal de energia</strong> já reflete
-							esse desconto — use esse subtotal diretamente.
-						</span>
-					</li>
-					<li className="flex gap-2">
-						<span className="shrink-0 text-gray-300">›</span>
-						<span>
-							<strong className="text-gray-600">Não inclua</strong> COSIP (contribuição de
-							iluminação pública), juros, multas, bandeiras tarifárias ou outros encargos
-							— esses valores são individuais de cada unidade e não entram no rateio.
-						</span>
-					</li>
-				</ul>
+
+				<div className="space-y-3 text-sm text-gray-500">
+					<div>
+						<p className="font-medium text-gray-600 mb-1">Consumo bruto (kWh)</p>
+						<p>
+							É o quanto a unidade consumiu de energia no período, antes de qualquer
+							desconto de geração distribuída. Na fatura Celesc, some as linhas{" "}
+							<strong className="text-gray-600">Consumo TE</strong> e{" "}
+							<strong className="text-gray-600">Consumo TUSD</strong> em kWh. Esse
+							número representa o consumo real da unidade, como se não houvesse solar.
+						</p>
+					</div>
+
+					<div>
+						<p className="font-medium text-gray-600 mb-1">Valor da fatura (R$)</p>
+						<p>
+							É o valor de energia que a distribuidora cobrou, já com os créditos solares
+							aplicados. Some apenas as linhas de{" "}
+							<strong className="text-gray-600">TE e TUSD</strong> em reais. Não inclua
+							COSIP, juros, multas ou bandeiras tarifárias: esses cobranças são
+							individuais e ficam de fora do rateio.
+						</p>
+					</div>
+
+					<div>
+						<p className="font-medium text-gray-600 mb-1">COSIP (R$)</p>
+						<p>
+							A Contribuição de Iluminação Pública é uma cobrança municipal fixa que
+							aparece na fatura mas não tem nada a ver com o consumo de energia. Por isso
+							ela é excluída do rateio e cada unidade paga a sua própria, sem dividir com
+							as demais.
+						</p>
+					</div>
+
+					<div>
+						<p className="font-medium text-gray-600 mb-1">Tarifa média (R$/kWh)</p>
+						<p>
+							É o preço médio de cada kWh, somando TE e TUSD. Na fatura Celesc com duas
+							faixas de consumo, some as tarifas unitárias de cada faixa e divida por
+							dois para cada componente, depois some TE e TUSD. O sistema preenche isso
+							automaticamente ao carregar o PDF da geradora.
+						</p>
+					</div>
+				</div>
 			</div>
 		</section>
 	);

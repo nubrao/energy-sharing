@@ -6,8 +6,9 @@ import type { ParsedBill } from "@/domain/parseEnergyBill";
 export type UnitInput = {
 	id: string;
 	name: string;
-	consumoKwh: string;
-	valorCobrado: string;
+	consumoBruto: string;
+	cosip: string;
+	valorFatura: string;
 };
 
 type PdfStatus = "idle" | "loading" | "done" | "warning" | "error";
@@ -15,21 +16,23 @@ type PdfStatus = "idle" | "loading" | "done" | "warning" | "error";
 type Props = {
 	units: UnitInput[];
 	onChange: (units: UnitInput[]) => void;
-	showValorCobrado?: boolean;
 	onPdfParsed?: (unitId: string, bill: ParsedBill) => void;
-	overridePdfStatuses?: Record<string, "idle" | "loading" | "done" | "warning" | "error">;
+	overridePdfStatuses?: Record<string, PdfStatus>;
+	/** For these unit ids, PDF buttons forward clicks to an external <input> by id instead of rendering their own */
+	pdfInputIdOverrides?: Record<string, string>;
 };
 
-export default function UnitForm({ units, onChange, showValorCobrado = true, onPdfParsed, overridePdfStatuses }: Props) {
+export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStatuses, pdfInputIdOverrides }: Props) {
 	const [showHelp, setShowHelp] = useState(false);
 	const [focusedValorId, setFocusedValorId] = useState<string | null>(null);
 	const [pdfStatuses, setPdfStatuses] = useState<Record<string, PdfStatus>>({});
 
 	function addUnit() {
 		const id = String(Date.now());
+		const receptoraCount = units.filter(u => u.id !== "geradora").length;
 		onChange([
 			...units,
-			{ id, name: `Unidade ${units.length + 1}`, consumoKwh: "", valorCobrado: "" },
+			{ id, name: `Unidade ${receptoraCount + 1}`, consumoBruto: "", cosip: "", valorFatura: "" },
 		]);
 	}
 
@@ -66,8 +69,8 @@ export default function UnitForm({ units, onChange, showValorCobrado = true, onP
 					u.id === unitId
 						? {
 							...u,
-							consumoKwh: data.consumoKwh !== undefined ? String(data.consumoKwh) : u.consumoKwh,
-							valorCobrado: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorCobrado,
+							consumoBruto: data.consumoKwh !== undefined ? String(data.consumoKwh) : u.consumoBruto,
+							valorFatura: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorFatura,
 						}
 						: u
 				)
@@ -85,15 +88,12 @@ export default function UnitForm({ units, onChange, showValorCobrado = true, onP
 	return (
 		<div className="space-y-3">
 			{/* Header — desktop */}
-			<div className={`hidden sm:grid gap-2 text-xs font-medium text-gray-400 uppercase tracking-wide px-1 ${showValorCobrado ? "sm:grid-cols-[1fr_130px_130px_130px_32px]" : "sm:grid-cols-[1fr_130px_130px_32px]"}`}>
+			<div className="hidden sm:grid gap-2 text-xs font-medium text-gray-400 uppercase tracking-wide px-1 sm:grid-cols-[1fr_110px_110px_110px_110px_32px]">
 				<span>Nome</span>
-				<span className="text-right">Consumo total (kWh)</span>
-				{showValorCobrado && (
-					<span className="text-right">
-						Valor de energia (TE+TUSD)
-					</span>
-				)}
-				<span className="text-center">Fatura PDF</span>
+				<span className="text-right">Consumo bruto (kWh)</span>
+				<span className="text-right">COSIP (R$)</span>
+				<span className="text-right">Valor fatura (R$)</span>
+				<span className="text-center">PDF</span>
 				<span />
 			</div>
 
@@ -141,11 +141,14 @@ export default function UnitForm({ units, onChange, showValorCobrado = true, onP
 
 			{/* Rows */}
 			{units.map((unit) => {
-				const pdfStatus = pdfStatuses[unit.id] ?? overridePdfStatuses?.[unit.id] ?? "idle";
+				const isGeradora = unit.id === "geradora";
+				const pdfStatus = overridePdfStatuses?.[unit.id] ?? pdfStatuses[unit.id] ?? "idle";
+				const externalPdfId = pdfInputIdOverrides?.[unit.id];
+				const inputId = externalPdfId ?? `pdf-${unit.id}`;
 				return (
 					<div
 						key={unit.id}
-						className={`flex flex-col sm:grid gap-2 items-start sm:items-center bg-gray-50 sm:bg-transparent rounded-lg sm:rounded-none p-3 sm:p-0 ${showValorCobrado ? "sm:grid-cols-[1fr_130px_130px_130px_32px]" : "sm:grid-cols-[1fr_130px_130px_32px]"}`}
+						className={`flex flex-col sm:grid gap-2 items-start sm:items-center rounded-lg sm:rounded-none p-3 sm:p-0 sm:grid-cols-[1fr_110px_110px_110px_110px_32px] ${isGeradora ? "bg-green-50 sm:bg-green-50/60 border border-green-100 sm:border-0 sm:border-b sm:border-green-100" : "bg-gray-50 sm:bg-transparent"}`}
 					>
 						<div className="w-full">
 							<label className="block text-xs text-gray-400 sm:hidden mb-1">
@@ -162,12 +165,12 @@ export default function UnitForm({ units, onChange, showValorCobrado = true, onP
 
 						<div className="w-full sm:w-auto">
 							<label className="block text-xs text-gray-400 sm:hidden mb-1">
-								Consumo total (kWh)
+								Consumo bruto (kWh)
 							</label>
 							<input
 								type="number"
-								value={unit.consumoKwh}
-								onChange={(e) => updateUnit(unit.id, "consumoKwh", e.target.value)}
+								value={unit.consumoBruto}
+								onChange={(e) => updateUnit(unit.id, "consumoBruto", e.target.value)}
 								placeholder="0"
 								min="0"
 								step="0.1"
@@ -175,67 +178,78 @@ export default function UnitForm({ units, onChange, showValorCobrado = true, onP
 							/>
 						</div>
 
-						{showValorCobrado && (
-							<div className="w-full sm:w-auto">
-								{/* Mobile label with help button */}
-								<div className="flex items-center justify-between sm:hidden mb-1">
-									<label className="text-xs text-gray-400">
-										Valor de energia (TE + TUSD)
-									</label>
-									<button
-										type="button"
-										onClick={() => setShowHelp((v) => !v)}
-										className="text-xs text-blue-500 hover:text-blue-700 underline underline-offset-2 transition-colors"
-									>
-										Não sei onde encontrar
-									</button>
-								</div>
+						<div className="w-full sm:w-auto">
+							<label className="block text-xs text-gray-400 sm:hidden mb-1">
+								COSIP (R$)
+							</label>
+							<input
+								type="number"
+								value={unit.cosip}
+								onChange={(e) => updateUnit(unit.id, "cosip", e.target.value)}
+								placeholder="0,00"
+								min="0"
+								step="0.01"
+								className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm bg-white text-right focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+							/>
+						</div>
 
-								{/* Input with tooltip on focus */}
-								<div className="relative">
-									{focusedValorId === unit.id && (
-										<div
-											role="tooltip"
-											className="absolute bottom-full left-0 right-0 mb-1.5 bg-gray-800 text-white text-xs rounded-lg px-3 py-2 leading-relaxed shadow-lg z-10 pointer-events-none"
-										>
-											Use o valor da energia (TE + TUSD). Não inclua COSIP, juros ou multa.
-											<span className="absolute top-full left-4 border-4 border-transparent border-t-gray-800" />
-										</div>
-									)}
-									<input
-										type="number"
-										value={unit.valorCobrado}
-										onChange={(e) => updateUnit(unit.id, "valorCobrado", e.target.value)}
-										onFocus={() => setFocusedValorId(unit.id)}
-										onBlur={() => setFocusedValorId(null)}
-										placeholder="0,00"
-										min="0"
-										step="0.01"
-										className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm bg-white text-right focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-									/>
-								</div>
+						<div className="w-full sm:w-auto">
+							<div className="flex items-center justify-between sm:hidden mb-1">
+								<label className="text-xs text-gray-400">Valor fatura (R$)</label>
+								<button
+									type="button"
+									onClick={() => setShowHelp((v) => !v)}
+									className="text-xs text-blue-500 hover:text-blue-700 underline underline-offset-2 transition-colors"
+								>
+									Não sei onde encontrar
+								</button>
 							</div>
-						)}
+							<div className="relative">
+								{focusedValorId === unit.id && (
+									<div
+										role="tooltip"
+										className="absolute bottom-full left-0 right-0 mb-1.5 bg-gray-800 text-white text-xs rounded-lg px-3 py-2 leading-relaxed shadow-lg z-10 pointer-events-none"
+									>
+										Valor total da fatura (TE+TUSD). Não inclua COSIP, juros ou multa.
+										<span className="absolute top-full left-4 border-4 border-transparent border-t-gray-800" />
+									</div>
+								)}
+								<input
+									type="number"
+									value={unit.valorFatura}
+									onChange={(e) => updateUnit(unit.id, "valorFatura", e.target.value)}
+									onFocus={() => setFocusedValorId(unit.id)}
+									onBlur={() => setFocusedValorId(null)}
+									placeholder="0,00"
+									min="0"
+									step="0.01"
+									className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm bg-white text-right focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+								/>
+							</div>
+						</div>
 
 						{/* Per-unit PDF upload */}
 						<div className="w-full sm:w-auto">
 							<label className="block text-xs text-gray-400 sm:hidden mb-1">
 								Fatura PDF
 							</label>
-							<input
-								type="file"
-								accept="application/pdf"
-								id={`pdf-${unit.id}`}
-								className="hidden"
-								onChange={(e) => {
-									const f = e.target.files?.[0];
-									if (f) handlePdfFile(unit.id, f);
-									e.target.value = "";
-								}}
-							/>
+							{/* Only render internal file input when not redirecting to an external one */}
+							{!externalPdfId && (
+								<input
+									type="file"
+									accept="application/pdf"
+									id={`pdf-${unit.id}`}
+									className="hidden"
+									onChange={(e) => {
+										const f = e.target.files?.[0];
+										if (f) handlePdfFile(unit.id, f);
+										e.target.value = "";
+									}}
+								/>
+							)}
 							{pdfStatus === "idle" && (
 								<label
-									htmlFor={`pdf-${unit.id}`}
+									htmlFor={inputId}
 									className="w-full h-10 flex items-center justify-center cursor-pointer text-xs text-blue-500 hover:text-blue-700 border border-blue-200 hover:border-blue-400 bg-white rounded-lg px-3 transition-colors select-none"
 								>
 									Carregar PDF
@@ -248,7 +262,7 @@ export default function UnitForm({ units, onChange, showValorCobrado = true, onP
 							)}
 							{pdfStatus === "done" && (
 								<label
-									htmlFor={`pdf-${unit.id}`}
+									htmlFor={inputId}
 									className="w-full h-10 flex items-center justify-center cursor-pointer text-xs text-green-600 font-medium border border-green-200 bg-green-50 hover:bg-green-100 rounded-lg px-3 transition-colors select-none whitespace-nowrap"
 									title="Clique para trocar o PDF"
 								>
@@ -257,7 +271,7 @@ export default function UnitForm({ units, onChange, showValorCobrado = true, onP
 							)}
 							{pdfStatus === "warning" && (
 								<label
-									htmlFor={`pdf-${unit.id}`}
+									htmlFor={inputId}
 									className="w-full h-10 flex items-center justify-center cursor-pointer text-xs text-amber-600 font-medium border border-amber-200 bg-amber-50 hover:bg-amber-100 rounded-lg px-3 transition-colors select-none whitespace-nowrap"
 									title="Clique para trocar o PDF"
 								>
@@ -266,7 +280,7 @@ export default function UnitForm({ units, onChange, showValorCobrado = true, onP
 							)}
 							{pdfStatus === "error" && (
 								<label
-									htmlFor={`pdf-${unit.id}`}
+									htmlFor={inputId}
 									className="w-full h-10 flex items-center justify-center cursor-pointer text-xs text-red-500 border border-red-200 bg-red-50 hover:bg-red-100 rounded-lg px-3 transition-colors select-none whitespace-nowrap"
 									title="Clique para tentar novamente"
 								>
@@ -275,15 +289,17 @@ export default function UnitForm({ units, onChange, showValorCobrado = true, onP
 							)}
 						</div>
 
-						<button
-							onClick={() => removeUnit(unit.id)}
-							disabled={units.length <= 2}
-							title="Remover unidade"
-							aria-label={`Remover ${unit.name}`}
-							className="self-center text-gray-300 hover:text-red-400 disabled:opacity-20 disabled:cursor-not-allowed text-xl leading-none transition-colors"
-						>
-							×
-						</button>
+						{!isGeradora && (
+							<button
+								onClick={() => removeUnit(unit.id)}
+								disabled={units.length <= 2}
+								title="Remover unidade"
+								aria-label={`Remover ${unit.name}`}
+								className="self-center text-gray-300 hover:text-red-400 disabled:opacity-20 disabled:cursor-not-allowed text-xl leading-none transition-colors"
+							>
+								×
+							</button>
+						)}
 					</div>
 				);
 			})}
@@ -296,16 +312,13 @@ export default function UnitForm({ units, onChange, showValorCobrado = true, onP
 					<span className="text-base leading-none">+</span> Adicionar unidade
 				</button>
 
-				{/* Desktop help link — only relevant when valor is shown */}
-				{showValorCobrado && (
-					<button
-						type="button"
-						onClick={() => setShowHelp((v) => !v)}
-						className="hidden sm:block text-xs text-gray-400 hover:text-blue-600 underline underline-offset-2 transition-colors"
-					>
-						Não sei onde encontrar o valor
-					</button>
-				)}
+				<button
+					type="button"
+					onClick={() => setShowHelp((v) => !v)}
+					className="hidden sm:block text-xs text-gray-400 hover:text-blue-600 underline underline-offset-2 transition-colors"
+				>
+					Não sei onde encontrar o valor
+				</button>
 			</div>
 		</div>
 	);

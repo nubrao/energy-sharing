@@ -1,104 +1,70 @@
-import { type CalculationResult } from "@/domain/rateio";
+import { type EnergySharingResult, type ExtractUnit } from "@/lib/energy-engine";
 import { formatCurrency, formatNumber } from "@/lib/format";
 
 type Props = {
-	result: CalculationResult;
+	result: EnergySharingResult;
 };
 
 export default function ResultTable({ result }: Props) {
 	return (
 		<div className="space-y-5">
+			{/* Fallback warning */}
+			{result.usedFallback && (
+				<div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-700">
+					⚠ Autoconsumo estimado por fallback (15% da injeção) — possível dessincronismo entre app do inversor e fatura.
+				</div>
+			)}
+
 			{/* Summary cards */}
 			<div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
 				<div className="bg-blue-50 rounded-xl p-3 text-center">
-					<p className="text-xs font-medium text-blue-500 uppercase tracking-wide">
-						Consumo Total
-					</p>
-					<p className="text-lg font-bold text-blue-800 mt-1">
-						{formatNumber(result.totalConsumo)} kWh
-					</p>
-				</div>
-				<div className="bg-blue-50 rounded-xl p-3 text-center">
-					<p className="text-xs font-medium text-blue-500 uppercase tracking-wide">
-						Custo Total
-					</p>
-					<p className="text-lg font-bold text-blue-800 mt-1">
-						{formatCurrency(result.totalCusto)}
-					</p>
-				</div>
-				<div className="bg-blue-50 rounded-xl p-3 text-center">
-					<p className="text-xs font-medium text-blue-500 uppercase tracking-wide">
-						Custo / kWh
-					</p>
-					<p className="text-lg font-bold text-blue-800 mt-1">
-						R$&nbsp;{formatNumber(result.custoKwh, 4)}
-					</p>
+					<p className="text-xs font-medium text-blue-500 uppercase tracking-wide">Autoconsumo</p>
+					<p className="text-lg font-bold text-blue-800 mt-1">{formatNumber(result.autoconsumo)} kWh</p>
 				</div>
 				<div className="bg-green-50 rounded-xl p-3 text-center">
-					<p className="text-xs font-medium text-green-600 uppercase tracking-wide">
-						Custo da Cota
-					</p>
-					<p className="text-lg font-bold text-green-800 mt-1">
-						{formatCurrency(result.cotaKwh)}
-					</p>
+					<p className="text-xs font-medium text-green-600 uppercase tracking-wide">Economia Total</p>
+					<p className="text-lg font-bold text-green-800 mt-1">{formatCurrency(result.economiaTotal)}</p>
+				</div>
+				<div className="bg-green-50 rounded-xl p-3 text-center">
+					<p className="text-xs font-medium text-green-600 uppercase tracking-wide">Benefício / Unidade</p>
+					<p className="text-lg font-bold text-green-800 mt-1">{formatCurrency(result.beneficioPorUnidade)}</p>
+				</div>
+				<div className="bg-blue-50 rounded-xl p-3 text-center">
+					<p className="text-xs font-medium text-blue-500 uppercase tracking-wide">Total Pago</p>
+					<p className="text-lg font-bold text-blue-800 mt-1">{formatCurrency(result.pagamentoRealTotal)}</p>
 				</div>
 			</div>
 
-			{/* Results table */}
+			{/* Per-unit table */}
 			<div className="overflow-x-auto -mx-1">
 				<table className="w-full text-sm">
 					<thead>
 						<tr className="border-b border-gray-100 text-left text-xs text-gray-400 uppercase tracking-wide">
 							<th className="pb-2 pl-1 font-medium">Unidade</th>
-							<th className="pb-2 font-medium text-right">Consumo</th>
-							<th className="pb-2 font-medium text-right hidden sm:table-cell">Cota</th>
-							<th className="pb-2 font-medium text-right">Excedente</th>
-							<th className="pb-2 font-medium text-right hidden sm:table-cell">Cobrado</th>
+							<th className="pb-2 font-medium text-right hidden sm:table-cell">Custo Bruto</th>
+							<th className="pb-2 font-medium text-right hidden sm:table-cell">Fatura Líq.</th>
 							<th className="pb-2 font-medium text-right hidden sm:table-cell">Custo Justo</th>
-							<th className="pb-2 pr-1 font-medium text-right">Compensação</th>
+							<th className="pb-2 pr-1 font-medium text-right">Transferência</th>
 						</tr>
 					</thead>
 					<tbody>
-						{result.results.map((row) => (
-							<tr
-								key={row.unitId}
-								className="border-b border-gray-50 last:border-0"
-							>
-								<td className="py-3 pl-1 font-medium text-gray-800">
-									{row.name}
+						{result.extratoUnidades.map((u) => (
+							<tr key={u.idUnidade} className="border-b border-gray-50 last:border-0">
+								<td className="py-3 pl-1">
+									<span className="font-medium text-gray-800">{u.nomeUnidade}</span>
+									<span className={`ml-2 text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${u.tipoUnidade === "GERADORA" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"}`}>
+										{u.tipoUnidade === "GERADORA" ? "Geradora" : "Receptora"}
+									</span>
 								</td>
-								<td className="py-3 text-right text-gray-500">
-									{formatNumber(row.consumo)} kWh
-								</td>
-								<td className="py-3 text-right text-gray-500 hidden sm:table-cell">
-									{formatNumber(row.cota)} kWh
-								</td>
-								<td className="py-3 text-right">
-									<Excedente value={row.excedente} />
-								</td>
-								<td className="py-3 text-right text-gray-500 hidden sm:table-cell">
-									{formatCurrency(row.valorCobrado)}
-								</td>
-								<td className="py-3 text-right text-gray-500 hidden sm:table-cell">
-									{formatCurrency(row.custoJusto)}
-								</td>
+								<td className="py-3 text-right text-gray-500 hidden sm:table-cell">{formatCurrency(u.custoBruto)}</td>
+								<td className="py-3 text-right text-gray-500 hidden sm:table-cell">{formatCurrency(u.faturaLiquida)}</td>
+								<td className="py-3 text-right text-gray-500 hidden sm:table-cell">{formatCurrency(u.custoJusto)}</td>
 								<td className="py-3 pr-1 text-right font-semibold">
-									<Compensacao value={row.compensacao} />
+									<Transferencia unit={u} />
 								</td>
 							</tr>
 						))}
 					</tbody>
-					<tfoot>
-						<tr className="border-t-2 border-gray-100 text-xs text-gray-400">
-							<td className="pt-3 pl-1 font-semibold text-gray-500 uppercase tracking-wide">Total</td>
-							<td className="pt-3 text-right font-medium text-gray-500">{formatNumber(result.totalConsumo)} kWh</td>
-							<td className="pt-3 text-right hidden sm:table-cell">—</td>
-							<td className="pt-3 text-right">—</td>
-							<td className="pt-3 text-right font-medium text-gray-500 hidden sm:table-cell">{formatCurrency(result.results.reduce((s, r) => s + r.valorCobrado, 0))}</td>
-							<td className="pt-3 text-right font-medium text-gray-500 hidden sm:table-cell">{formatCurrency(result.totalCusto)}</td>
-							<td className="pt-3 pr-1 text-right font-medium text-gray-400">R$&nbsp;0,00</td>
-						</tr>
-					</tfoot>
 				</table>
 			</div>
 
@@ -106,71 +72,53 @@ export default function ResultTable({ result }: Props) {
 			<div className="flex flex-wrap gap-4 text-xs text-gray-400 pt-1">
 				<span className="flex items-center gap-1.5">
 					<span className="inline-block w-2 h-2 rounded-full bg-red-400" />
-					Custo justo maior que o cobrado — deve ressarcir
+					A_PAGAR — deve transferir para a outra parte
 				</span>
 				<span className="flex items-center gap-1.5">
 					<span className="inline-block w-2 h-2 rounded-full bg-green-500" />
-					Custo justo menor que o cobrado — deve receber de volta
+					A_RECEBER — deve receber da outra parte
 				</span>
 			</div>
-			{/* Per-unit bill projection */}
+
+			{/* Per-unit cards */}
 			<div className="border-t border-gray-100 pt-4 space-y-3">
-				<p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
-					Projeção por Fatura
-				</p>
-				<div className={`grid gap-3 ${result.results.length === 2 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
-					{result.results.map((row) => {
-						const valorFinal = row.custoJusto;
-						const temDados = row.valorCobrado > 0;
-						return (
-							<div key={row.unitId} className="bg-gray-50 rounded-xl p-3 space-y-2">
-								<p className="text-xs font-semibold text-gray-700 truncate">{row.name}</p>
-								<div className="space-y-1 text-xs">
-									{temDados ? (
-										<>
-											<div className="flex justify-between text-gray-500">
-												<span>Cobrado</span>
-												<span>{formatCurrency(row.valorCobrado)}</span>
-											</div>
-											<div className={`flex justify-between font-medium ${row.compensacao > 0.005 ? "text-red-500" : row.compensacao < -0.005 ? "text-green-600" : "text-gray-400"}`}>
-												<span>Ajuste</span>
-												<span>{row.compensacao >= 0 ? "+" : ""}{formatCurrency(row.compensacao)}</span>
-											</div>
-											<div className="border-t border-gray-200 pt-1 flex justify-between font-semibold text-gray-800">
-												<span>Efetivo</span>
-												<span className={valorFinal < -0.005 ? "text-green-600" : ""}>{formatCurrency(valorFinal)}</span>
-											</div>
-										</>
-									) : (
-										<>
-											<div className={`flex justify-between font-medium ${row.custoJusto > 0.005 ? "text-red-500" : row.custoJusto < -0.005 ? "text-green-600" : "text-gray-400"}`}>
-												<span>Custo justo</span>
-												<span>{formatCurrency(row.custoJusto)}</span>
-											</div>
-											<p className="text-gray-300 text-[10px] leading-tight">Informe o valor cobrado para ver o acerto</p>
-										</>
-									)}
+				<p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Extrato por Unidade</p>
+				<div className={`grid gap-3 ${result.extratoUnidades.length === 2 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
+					{result.extratoUnidades.map((u) => (
+						<div key={u.idUnidade} className="bg-gray-50 rounded-xl p-3 space-y-2">
+							<p className="text-xs font-semibold text-gray-700 truncate">{u.nomeUnidade}</p>
+							<div className="space-y-1 text-xs">
+								{u.cosip > 0 && (
+									<div className="flex justify-between text-gray-400">
+										<span>COSIP</span>
+										<span>{formatCurrency(u.cosip)}</span>
+									</div>
+								)}
+								<div className="flex justify-between text-gray-500">
+									<span>Fatura líquida</span>
+									<span>{formatCurrency(u.faturaLiquida)}</span>
+								</div>
+								<div className="flex justify-between text-gray-500">
+									<span>Custo justo</span>
+									<span>{formatCurrency(u.custoJusto)}</span>
+								</div>
+								<div className={`border-t border-gray-200 pt-1 flex justify-between font-semibold ${u.status === "A_PAGAR" ? "text-red-500" : u.status === "A_RECEBER" ? "text-green-600" : "text-gray-400"}`}>
+									<span>{u.status === "A_PAGAR" ? "Pagar" : u.status === "A_RECEBER" ? "Receber" : "Quitado"}</span>
+									<span>{u.status !== "NADA" ? formatCurrency(Math.abs(u.valorDeTransferencia)) : "R$\u00a00,00"}</span>
 								</div>
 							</div>
-						);
-					})}
+						</div>
+					))}
 				</div>
-			</div>		</div>
+			</div>
+		</div>
 	);
 }
 
-function Excedente({ value }: { value: number }) {
-	if (value > 0.005)
-		return <span className="text-red-500 font-medium">+{formatNumber(value)} kWh</span>;
-	if (value < -0.005)
-		return <span className="text-green-600 font-medium">{formatNumber(value)} kWh</span>;
-	return <span className="text-gray-300">0 kWh</span>;
-}
-
-function Compensacao({ value }: { value: number }) {
-	if (value > 0.005)
-		return <span className="text-red-500">Deve {formatCurrency(value)}</span>;
-	if (value < -0.005)
-		return <span className="text-green-600">Recebe {formatCurrency(Math.abs(value))}</span>;
+function Transferencia({ unit }: { unit: ExtractUnit }) {
+	if (unit.status === "A_PAGAR")
+		return <span className="text-red-500">Paga {formatCurrency(Math.abs(unit.valorDeTransferencia))}</span>;
+	if (unit.status === "A_RECEBER")
+		return <span className="text-green-600">Recebe {formatCurrency(unit.valorDeTransferencia)}</span>;
 	return <span className="text-gray-300 font-normal">Quitado</span>;
 }

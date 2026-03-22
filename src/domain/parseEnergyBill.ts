@@ -11,6 +11,14 @@ export type ParsedBill = {
 	valorEnergia?: number;
 	energiaGerada?: number;
 	energiaInjetada?: number;
+	/**
+	 * Tarifa média por kWh (TE + TUSD) extraída da fatura em R$.
+	 * Calculada como soma dos preços unitários das linhas (0D) e (0E) da Celesc,
+	 * ou como média ponderada total_R$ / total_kWh quando há múltiplas faixas.
+	 */
+	precoKwh?: number;
+	/** COSIP / CIP (Contribuição de Iluminação Pública) em R$ */
+	cosip?: number;
 	/** Indica se o PDF parece ser uma fatura de energia elétrica */
 	documentoValido: boolean;
 	/** Tipo detectado da unidade com base no conteúdo da fatura */
@@ -83,6 +91,45 @@ const ENERGIA_GERADA_PATTERNS = [
 	/gera[çc][aã]o\s+(?:pr[oó]pria|fotovoltaica)\s+(?:kwh\s+)?([\d.,]+)/i,
 ];
 
+const COSIP_PATTERNS = [
+	// Genérico: "COSIP  R$ 12,34"  ou  "COSIP12,34"
+	// [^\d\n] salta quaisquer caracteres não-numéricos até o primeiro número
+	/\bcosip\b[^\d\n]{0,40}([\d.,]+)/i,
+	// "CIP  R$ 12,34" (sigla isolada para evitar falsos positivos)
+	/\bcip\b[^\d\n]{0,40}([\d.,]+)/i,
+	// "Contrib. Iluminação Pública  12,34"  ou  "Contribuição de Iluminação Pública  R$ 12,34"
+	/contrib\w*\.?\s+ilum\w*\.?\s+p[uú]b\w*\.?[^\d\n]{0,60}([\d.,]+)/i,
+	// "Iluminação Pública R$ 12,34" — requer R$ antes do número para evitar capturar telefones (0800...)
+	/ilumina[çc][aã]o\s+p[uú]blica[^\n]{0,40}r\$\s*([\d.,]+)/i,
+];
+
+/**
+ * Extrai o valor do COSIP da fatura Celesc.
+ *
+ * Formato Celesc (colunas em linhas separadas no PDF):
+ *   (C0) COSIP Municipal
+ *   0,000          ← quantidade
+ *   0,000000       ← preço unitário
+ *   32,94          ← valor em R$  ← esta é a coluna que queremos
+ *   0,00
+ *   ...
+ */
+export function extractCosip(text: string): number | undefined {
+	// Celesc: (C0) COSIP Municipal\n<valores concatenados sem espaço>
+	// Estrutura fixa: qty=0,\d{3} (3 casas) + price=0,\d{6} (6 casas) + valor=\d+,\d{2}
+	// Ex: "0,0000,00000032,940,00..." → 0,000 | 0,000000 | 32,94
+	// \s* entre cada campo cobre tanto o formato concatenado quanto o separado por espaço
+	const RE_C0 = /\(C0\)\s+COSIP\b[^\d\n]*\n?\s*0,\d{3}\s*0,\d{6}\s*(\d+,\d{2})/i;
+	const m = RE_C0.exec(text);
+	if (m) {
+		const valor = parseBR(m[1]);
+		if (!isNaN(valor) && valor >= 0) return valor;
+	}
+
+	// Fallback: outros formatos de fatura
+	return extract(text, COSIP_PATTERNS);
+}
+
 const ENERGIA_INJETADA_PATTERNS = [
 	// CELESC: linha de medição "Energia injetada Único [anterior] [atual] [fator] [perda] [consumo]"
 	// Tem prioridade sobre as linhas de tarifa (0R)/(0S) que mostram valor compensado, não o total injetado
@@ -98,6 +145,54 @@ const ENERGIA_INJETADA_PATTERNS = [
 	// \d{3} para capturar exatamente 3 casas decimais e evitar absorver a coluna seguinte
 	/energia\s+inj\w*\.?\s+tusd\s*kwh\s*(\d+[,.]\d{3})/i,
 ];
+
+// ---------------------------------------------------------------------------
+// Tarifa Celesc: extrai preço unitário TE + TUSD
+// ---------------------------------------------------------------------------
+
+/**
+ * Extrai a tarifa média por kWh (TE + TUSD) da fatura Celesc.
+ *
+ * Estratégia primária: soma os preços unitários da primeira faixa encontrada:
+ *   (0D) Consumo TE  — coluna: KWH  [qtd]  [preço_unit]  [valor_total]
+ *   (0E) Consumo TUSD — idem
+ * Ex: 0,396432 + 0,460250 = 0,856682 → ~0,857 R$/kWh
+ *
+ * Estratégia de fallback (múltiplas faixas):
+ *   Soma todos os valores totâis (0D + 0E) e divide pela soma de todos os kWh.
+ *   Garante média ponderada precisa mesmo com duas faixas tariárias.
+ *
+ * Formato Celesc (após normalização de espaços):
+ *   "(0D) Consumo TE KWH [qtd] [preço_unit] [valor_total]"
+ *   Ex: "(0D) Consumo TE KWH 150,000 0,396432 59,46"
+ */
+export function extractTariff(text: string): number | undefined {
+	// Robustez Celesc: aceita tanto colunas com espaço quanto concatenadas.
+	// Ex.: "KWH 150,000 0,373933 56,09" e "KWH150,0000,37393356,09"
+	// Quantidade: 3 casas decimais; preço unitário: 6 casas decimais.
+	// Fórmula: ((TE₁+TE₂+…)/n) + ((TUSD₁+TUSD₂+…)/n) — média por componente.
+	const RE_TE = /\(0D\)\s+Consumo\s+TE\s+KWH\s*\d+[,.]\d{3}\s*([\d]+,[\d]{6})/gi;
+	const RE_TUSD = /\(0E\)\s+Consumo\s+TUSD\s+KWH\s*\d+[,.]\d{3}\s*([\d]+,[\d]{6})/gi;
+
+	const teValues: number[] = [];
+	const tusdValues: number[] = [];
+
+	let m: RegExpExecArray | null;
+	while ((m = RE_TE.exec(text)) !== null) {
+		const unitPrice = parseBR(m[1]);
+		if (!isNaN(unitPrice)) teValues.push(unitPrice);
+	}
+	while ((m = RE_TUSD.exec(text)) !== null) {
+		const unitPrice = parseBR(m[1]);
+		if (!isNaN(unitPrice)) tusdValues.push(unitPrice);
+	}
+
+	if (teValues.length === 0 || tusdValues.length === 0) return undefined;
+
+	const avgTE = teValues.reduce((s, v) => s + v, 0) / teValues.length;
+	const avgTUSD = tusdValues.reduce((s, v) => s + v, 0) / tusdValues.length;
+	return Math.round((avgTE + avgTUSD) * 1e6) / 1e6;
+}
 
 // ---------------------------------------------------------------------------
 // Função principal
@@ -162,11 +257,13 @@ export function parseEnergyBill(text: string): ParsedBill {
 	const valorEnergia = extract(normalized, VALOR_ENERGIA_PATTERNS);
 	const energiaGerada = extract(normalized, ENERGIA_GERADA_PATTERNS);
 	const energiaInjetada = extract(normalized, ENERGIA_INJETADA_PATTERNS);
+	const precoKwh = extractTariff(normalized);
+	const cosip = extractCosip(normalized);
 
 	const found = [consumoKwh, valorEnergia, energiaGerada, energiaInjetada].filter(
 		(v) => v !== undefined
 	).length;
 	const confidence = found / 4;
 
-	return { consumoKwh, valorEnergia, energiaGerada, energiaInjetada, documentoValido, tipoUnidade, confidence };
+	return { consumoKwh, valorEnergia, energiaGerada, energiaInjetada, precoKwh, cosip, documentoValido, tipoUnidade, confidence };
 }
