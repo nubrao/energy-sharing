@@ -1,0 +1,218 @@
+import { describe, it, expect } from "vitest";
+import { parseEnergyBill } from "../parseEnergyBill";
+
+// Helpers para montar textos de fatura simulados
+function makeBill(parts: string[]): string {
+	return parts.join("\n");
+}
+
+describe("parseEnergyBill", () => {
+	it("extrai consumo no formato 'Consumo kWh 350'", () => {
+		const text = makeBill(["Consumo kWh 350", "Valor Energia R$ 210,00"]);
+		const result = parseEnergyBill(text);
+		expect(result.consumoKwh).toBe(350);
+	});
+
+	it("extrai consumo com vírgula decimal 'Consumo kWh 1.234,56'", () => {
+		const text = makeBill(["Consumo kWh 1.234,56"]);
+		const result = parseEnergyBill(text);
+		expect(result.consumoKwh).toBeCloseTo(1234.56, 1);
+	});
+
+	it("extrai consumo no formato 'Energia Elétrica kWh 420'", () => {
+		const text = makeBill(["Energia Elétrica kWh 420"]);
+		const result = parseEnergyBill(text);
+		expect(result.consumoKwh).toBe(420);
+	});
+
+	it("extrai consumo ativo: 'Consumo Ativo kWh 280'", () => {
+		const text = makeBill(["Consumo Ativo kWh 280"]);
+		const result = parseEnergyBill(text);
+		expect(result.consumoKwh).toBe(280);
+	});
+
+	it("extrai valorEnergia no formato 'TE + TUSD R$ 185,40'", () => {
+		const text = makeBill(["TE + TUSD R$ 185,40"]);
+		const result = parseEnergyBill(text);
+		expect(result.valorEnergia).toBeCloseTo(185.4, 2);
+	});
+
+	it("extrai valorEnergia no formato 'Total Energia Elétrica 320,00'", () => {
+		const text = makeBill(["Total Energia Elétrica 320,00"]);
+		const result = parseEnergyBill(text);
+		expect(result.valorEnergia).toBeCloseTo(320, 2);
+	});
+
+	it("extrai energiaGerada: 'Energia Gerada kWh 600'", () => {
+		const text = makeBill(["Energia Gerada kWh 600"]);
+		const result = parseEnergyBill(text);
+		expect(result.energiaGerada).toBe(600);
+	});
+
+	it("extrai energiaGerada: 'Geração Própria 480 kWh'", () => {
+		const text = makeBill(["Geração Própria 480 kWh"]);
+		const result = parseEnergyBill(text);
+		expect(result.energiaGerada).toBe(480);
+	});
+
+	it("extrai energiaInjetada: 'Energia Injetada kWh 530'", () => {
+		const text = makeBill(["Energia Injetada kWh 530"]);
+		const result = parseEnergyBill(text);
+		expect(result.energiaInjetada).toBe(530);
+	});
+
+	it("extrai energiaInjetada: 'Crédito de energia 510 kWh'", () => {
+		const text = makeBill(["Crédito de energia 510 kWh"]);
+		const result = parseEnergyBill(text);
+		expect(result.energiaInjetada).toBe(510);
+	});
+
+	it("retorna undefined para campos não encontrados", () => {
+		const result = parseEnergyBill("Fatura sem dados relevantes");
+		expect(result.consumoKwh).toBeUndefined();
+		expect(result.valorEnergia).toBeUndefined();
+		expect(result.energiaGerada).toBeUndefined();
+		expect(result.energiaInjetada).toBeUndefined();
+	});
+
+	it("confiança = 0 se nenhum campo encontrado", () => {
+		const result = parseEnergyBill("texto irrelevante");
+		expect(result.confidence).toBe(0);
+	});
+
+	it("confiança = 0.25 se apenas consumo encontrado", () => {
+		const result = parseEnergyBill("Consumo kWh 300");
+		expect(result.confidence).toBe(0.25);
+	});
+
+	it("confiança = 1.0 se todos os campos encontrados", () => {
+		const text = makeBill([
+			"Consumo kWh 350",
+			"TE + TUSD R$ 200,00",
+			"Energia Gerada kWh 500",
+			"Energia Injetada kWh 480",
+		]);
+		const result = parseEnergyBill(text);
+		expect(result.confidence).toBe(1);
+	});
+
+	it("parsing é case-insensitive", () => {
+		const text = makeBill([
+			"CONSUMO KWH 400",
+			"te + tusd r$ 160,00",
+		]);
+		const result = parseEnergyBill(text);
+		expect(result.consumoKwh).toBe(400);
+		expect(result.valorEnergia).toBeCloseTo(160, 2);
+	});
+
+	it("fatura realista simulada — extrai todos os campos principais", () => {
+		const text = makeBill([
+			"CEMIG DISTRIBUIÇÃO S.A.",
+			"",
+			"HISTÓRICO DE CONSUMO",
+			"Consumo Ativo      kWh  350",
+			"",
+			"COMPOSIÇÃO DA TARIFA",
+			"TE + TUSD             R$  210,50",
+			"COSIP                     12,00",
+			"",
+			"GERAÇÃO DISTRIBUÍDA",
+			"Energia Gerada        kWh  600",
+			"Energia Injetada      kWh  480",
+		]);
+		const result = parseEnergyBill(text);
+		expect(result.consumoKwh).toBe(350);
+		expect(result.valorEnergia).toBeCloseTo(210.5, 2);
+		expect(result.energiaGerada).toBe(600);
+		expect(result.energiaInjetada).toBe(480);
+		expect(result.confidence).toBe(1);
+	});
+
+	it("CELESC — extrai consumo da linha de medição 'Energia Único'", () => {
+		const text =
+			"654321 \tEnergia \tÚnico \t2.708 \t3.298 \t1,00000 \t0,00 \t590";
+		const result = parseEnergyBill(text);
+		expect(result.consumoKwh).toBe(590);
+	});
+
+	it("CELESC — extrai valorEnergia do primeiro SUBTOTAL", () => {
+		const text = makeBill([
+			"(0D) Consumo TE \tKWH 150,000 \t0,373933 \t56,09",
+			"(0D) Consumo TE \tKWH 440,000 \t0,396432 \t174,43",
+			"(0R) Energia Injet. TE \tKWH 150,000 \t-0,373933 \t-56,09",
+			"SUBTOTAL \t348,16",
+			"(C0) COSIP Municipal \t32,94",
+			"SUBTOTAL \t54,17",
+		]);
+		const result = parseEnergyBill(text);
+		expect(result.valorEnergia).toBeCloseTo(348.16, 2);
+	});
+
+	it("CELESC — extrai energiaInjetada de 'Energia Inj. TUSD KWH'", () => {
+		// Fallback: sem linha de medidor, usa tarifa
+		const text = "(0S) Energia Inj. TUSD \tKWH 197,000 \t-0,381980 \t-75,25";
+		const result = parseEnergyBill(text);
+		expect(result.energiaInjetada).toBe(197);
+	});
+
+	it("CELESC — prioriza leitura do medidor sobre tarifa para energiaInjetada", () => {
+		const text = makeBill([
+			"(0S) Energia Inj. TUSD \tKWH 393,000 \t-0,381985 \t-150,12",
+			"12345678 \tEnergia injetada \tÚnico \t0 \t590 \t1,00000 \t0,00 \t590",
+		]);
+		const result = parseEnergyBill(text);
+		expect(result.energiaInjetada).toBe(590);
+	});
+
+	it("CELESC — soma múltiplos medidores de consumo 'Energia Único'", () => {
+		const text = makeBill([
+			"12345678 \tEnergia \tÚnico \t0 \t210 \t1,00000 \t0,00 \t210",
+			"12345678 \tEnergia injetada \tÚnico \t0 \t590 \t1,00000 \t0,00 \t590",
+			"5092760 \tEnergia \tÚnico \t14.087 \t14.300 \t1,00000 \t0,00 \t213",
+		]);
+		const result = parseEnergyBill(text);
+		expect(result.consumoKwh).toBe(423);           // 210 + 213, ignora injetada
+		expect(result.energiaInjetada).toBe(590);      // leitura do medidor
+	});
+
+	it("CELESC — fatura completa com confiança 0.75", () => {
+		const text = makeBill([
+			"RESIDENCIAL - B1 Residencial",
+			"(0D) Consumo TE \tKWH 150,000 \t0,373933 \t56,09",
+			"(0D) Consumo TE \tKWH 440,000 \t0,396432 \t174,43",
+			"(0E) Consumo TUSD \tKWH 150,000 \t0,434067 \t65,11",
+			"(0E) Consumo TUSD \tKWH 440,000 \t0,460250 \t202,51",
+			"(0R) Energia Injet. TE \tKWH 150,000 \t-0,373933 \t-56,09",
+			"(0R) Energia Injet. TE \tKWH 47,000 \t-0,396596 \t-18,64",
+			"(0S) Energia Inj. TUSD \tKWH 197,000 \t-0,381980 \t-75,25",
+			"SUBTOTAL \t348,16",
+			"654321 \tEnergia \tÚnico \t2.708 \t3.298 \t1,00000 \t0,00 \t590",
+		]);
+		const result = parseEnergyBill(text);
+		expect(result.consumoKwh).toBe(590);          // único medidor de consumo
+		expect(result.valorEnergia).toBeCloseTo(348.16, 2);
+		expect(result.energiaInjetada).toBe(197);     // sem medidor → usa tarifa (0S)
+		expect(result.energiaGerada).toBeUndefined();
+		expect(result.confidence).toBe(0.75);
+	});
+
+	it("CELESC — fatura com múltiplos medidores e leitura injetada", () => {
+		const text = makeBill([
+			"RESIDENCIAL - B1 Residencial",
+			"(0D) Consumo TE \tKWH 150,000 \t0,373933 \t56,09",
+			"(0D) Consumo TE \tKWH 273,000 \t0,396447 \t108,23",
+			"(0S) Energia Inj. TUSD \tKWH 393,000 \t-0,381985 \t-150,12",
+			"SUBTOTAL \t52,54",
+			"12345678 \tEnergia \tÚnico \t0 \t210 \t1,00000 \t0,00 \t210",
+			"12345678 \tEnergia injetada \tÚnico \t0 \t590 \t1,00000 \t0,00 \t590",
+			"5092760 \tEnergia \tÚnico \t14.087 \t14.300 \t1,00000 \t0,00 \t213",
+		]);
+		const result = parseEnergyBill(text);
+		expect(result.consumoKwh).toBe(423);          // 210 + 213 (soma dos medidores)
+		expect(result.valorEnergia).toBeCloseTo(52.54, 2);
+		expect(result.energiaInjetada).toBe(590);     // medidor tem prioridade sobre tarifa
+		expect(result.energiaGerada).toBeUndefined();
+		expect(result.confidence).toBe(0.75);
+	});
+});
