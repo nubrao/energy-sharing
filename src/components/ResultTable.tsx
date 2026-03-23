@@ -83,97 +83,58 @@ export default function ResultTable({ result }: Props) {
 				</div>
 			</div>
 
-			{/* Per-unit cards — mobile only */}
-			<div className="sm:hidden space-y-3">
+			{/* Per-unit cards — unified for mobile and desktop */}
+			<div className={`grid gap-3 ${result.extratoUnidades.length <= 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"}`}>
 				{result.extratoUnidades.map((u) => (
-					<div key={u.idUnidade} className="border border-gray-100 rounded-xl p-3 space-y-2">
-						<div className="flex items-center gap-2">
-							<span className="font-medium text-gray-800 text-sm">{u.nomeUnidade}</span>
-							<span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${u.tipoUnidade === "GERADORA" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"}`}>
-								{u.tipoUnidade === "GERADORA" ? "Geradora" : "Receptora"}
-							</span>
-						</div>
-						<div className="space-y-1 text-xs">
-							<div className="flex justify-between text-gray-400">
-								<span>
-									Custo Bruto
-									<InfoTip text="O que a unidade teria pago se não houvesse geração solar — consumo em kWh multiplicado pela tarifa." />
+					<div key={u.idUnidade} className="border border-gray-100 rounded-xl overflow-hidden">
+						{/* Card header: name + badge + transfer */}
+						<div className="px-4 py-3 bg-gray-50 flex items-center justify-between gap-2 flex-wrap">
+							<div className="flex items-center gap-2 min-w-0">
+								<span className="font-semibold text-gray-800 text-sm truncate">{u.nomeUnidade}</span>
+								<span className={`shrink-0 text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${u.tipoUnidade === "GERADORA" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"}`}>
+									{u.tipoUnidade === "GERADORA" ? "Geradora" : "Receptora"}
 								</span>
-								<span>{formatCurrency(u.custoBruto)}</span>
 							</div>
-							<div className="flex justify-between text-gray-400">
-								<span>
+							<Transferencia unit={u} />
+						</div>
+
+						{/* Card body: 3-col data grid */}
+						<div className="grid grid-cols-3 divide-x divide-gray-50 border-t border-gray-100">
+							<div className="px-3 py-2.5">
+								<p className="text-[10px] text-gray-400 uppercase tracking-wide leading-tight">
+									C. Bruto
+									<InfoTip text="O que a unidade teria pago se não houvesse geração solar — consumo em kWh multiplicado pela tarifa." />
+								</p>
+								<p className="text-sm text-gray-600 mt-1">{formatCurrency(u.custoBruto)}</p>
+							</div>
+							<div className="px-3 py-2.5">
+								<p className="text-[10px] text-gray-400 uppercase tracking-wide leading-tight">
 									Fatura Líq.
 									<InfoTip text="O que a unidade de fato pagou à distribuidora, sem COSIP e sem juros ou multas." />
-								</span>
-								<span>{formatCurrency(u.faturaLiquida)}</span>
+								</p>
+								<p className="text-sm text-gray-600 mt-1">{formatCurrency(u.faturaLiquida)}</p>
+								{u.cosip > 0 && (
+									<p className="text-[10px] text-gray-400 mt-0.5">
+										+ COSIP
+										<InfoTip text="Contribuição de Iluminação Pública. Cobrança municipal fixa, excluída do rateio — cada unidade paga a sua." />
+										{" "}{formatCurrency(u.cosip)}
+									</p>
+								)}
 							</div>
-							<div className="flex justify-between text-gray-400">
-								<span>
-									Custo Justo
+							<div className="px-3 py-2.5">
+								<p className="text-[10px] text-gray-400 uppercase tracking-wide leading-tight">
+									C. Justo
 									<InfoTip text="O que a unidade deveria pagar depois de receber sua parte igual da economia solar." />
-								</span>
-								<span>{formatCurrency(u.custoJusto)}</span>
+								</p>
+								<p className="text-sm text-gray-600 mt-1">{formatCurrency(u.custoJusto)}</p>
 							</div>
-						</div>
-						<div className="flex justify-between items-center border-t border-gray-100 pt-2 text-sm font-semibold">
-							<span className="text-xs text-gray-400">
-								Transferência
-								<InfoTip text="O acerto entre as unidades. Quem pagou mais do que o justo recebe; quem pagou menos, complementa." />
-							</span>
-							<Transferencia unit={u} />
 						</div>
 					</div>
 				))}
 			</div>
 
-			{/* Per-unit table — desktop only */}
-			<div className="hidden sm:block overflow-x-auto -mx-1">
-				<table className="w-full text-sm">
-					<thead>
-						<tr className="border-b border-gray-100 text-left text-xs text-gray-400 uppercase tracking-wide">
-							<th className="pb-2 pl-1 font-normal">Unidade</th>
-							<th className="pb-2 font-normal text-right">
-								Custo Bruto
-								<InfoTip text="O que a unidade teria pago se não houvesse geração solar — consumo em kWh multiplicado pela tarifa." />
-							</th>
-							<th className="pb-2 font-normal text-right">
-								Fatura Líq.
-								<InfoTip text="O que a unidade de fato pagou à distribuidora, sem COSIP e sem juros ou multas." />
-							</th>
-							<th className="pb-2 font-normal text-right">
-								Custo Justo
-								<InfoTip text="O que a unidade deveria pagar depois de receber sua parte igual da economia solar." />
-							</th>
-							<th className="pb-2 pr-1 font-normal text-right">
-								Transferência
-								<InfoTip text="O acerto entre as unidades. Quem pagou mais do que o justo recebe; quem pagou menos, complementa." />
-							</th>
-						</tr>
-					</thead>
-					<tbody>
-						{result.extratoUnidades.map((u) => (
-							<tr key={u.idUnidade} className="border-b border-gray-50 last:border-0">
-								<td className="py-3 pl-1">
-									<span className="font-medium text-gray-800">{u.nomeUnidade}</span>
-									<span className={`ml-2 text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${u.tipoUnidade === "GERADORA" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"}`}>
-										{u.tipoUnidade === "GERADORA" ? "Geradora" : "Receptora"}
-									</span>
-								</td>
-								<td className="py-3 text-right text-gray-500">{formatCurrency(u.custoBruto)}</td>
-								<td className="py-3 text-right text-gray-500">{formatCurrency(u.faturaLiquida)}</td>
-								<td className="py-3 text-right text-gray-500">{formatCurrency(u.custoJusto)}</td>
-								<td className="py-3 pr-1 text-right font-semibold">
-									<Transferencia unit={u} />
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
-
 			{/* Legend */}
-			<div className="flex flex-wrap gap-4 text-xs text-gray-400 pt-1">
+			<div className="flex flex-wrap gap-4 text-xs text-gray-400">
 				<span className="flex items-center gap-1.5">
 					<span className="inline-block w-2 h-2 rounded-full bg-red-400" />
 					Paga para outra unidade antes de pagar sua fatura
@@ -182,47 +143,6 @@ export default function ResultTable({ result }: Props) {
 					<span className="inline-block w-2 h-2 rounded-full bg-green-500" />
 					Recebe de outra unidade antes de pagar sua fatura
 				</span>
-			</div>
-
-			{/* Per-unit cards */}
-			<div className="border-t border-gray-100 pt-4 space-y-3">
-				<p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Extrato por Unidade</p>
-				<div className={`grid gap-3 ${result.extratoUnidades.length === 2 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
-					{result.extratoUnidades.map((u) => (
-						<div key={u.idUnidade} className="bg-gray-50 rounded-xl p-3 space-y-2">
-							<p className="text-xs font-semibold text-gray-700 truncate">{u.nomeUnidade}</p>
-							<div className="space-y-1 text-xs">
-								{u.cosip > 0 && (
-									<div className="flex justify-between text-gray-400">
-										<span>
-											COSIP
-											<InfoTip text="Contribuição de Iluminação Pública. Cobrança municipal fixa, excluída do rateio — cada unidade paga a sua." />
-										</span>
-										<span>{formatCurrency(u.cosip)}</span>
-									</div>
-								)}
-								<div className="flex justify-between text-gray-500">
-									<span>
-										Fatura líquida
-										<InfoTip text="O valor da fatura sem COSIP e sem juros ou multas. É o que entra no cálculo do rateio." />
-									</span>
-									<span>{formatCurrency(u.faturaLiquida)}</span>
-								</div>
-								<div className="flex justify-between text-gray-500">
-									<span>
-										Custo justo
-										<InfoTip text="O que esta unidade deveria pagar com o benefício solar dividido igualmente entre todas." />
-									</span>
-									<span>{formatCurrency(u.custoJusto)}</span>
-								</div>
-								<div className={`border-t border-gray-200 pt-1 flex justify-between font-semibold ${u.status === "A_PAGAR" ? "text-red-500" : u.status === "A_RECEBER" ? "text-green-600" : "text-gray-400"}`}>
-									<span>{u.status === "A_PAGAR" ? "Pagar" : u.status === "A_RECEBER" ? "Receber" : "Quitado"}</span>
-									<span>{u.status !== "NADA" ? formatCurrency(Math.abs(u.valorDeTransferencia)) : "R$\u00a00,00"}</span>
-								</div>
-							</div>
-						</div>
-					))}
-				</div>
 			</div>
 		</div>
 	);
