@@ -201,9 +201,12 @@ export default function Home() {
 			<div className="max-w-3xl mx-auto space-y-6">
 				{/* Header */}
 				<header className="text-center space-y-1 pb-2">
-					<h1 className="text-3xl font-bold text-gray-900 tracking-tight">
-						⚡ Rateio Solar
-					</h1>
+					<div className="flex items-center justify-center gap-3">
+						<img src="/logo.svg" alt="Rateio Solar" className="w-10 h-10 rounded-xl" />
+						<h1 className="text-3xl font-bold text-gray-900 tracking-tight">
+						Rateio Solar
+						</h1>
+					</div>
 					<p className="text-gray-500 text-sm">
 						Rateio justo de energia entre unidades consumidoras com geração
 						distribuída
