@@ -380,19 +380,19 @@ export default function Home() {
 									<div className="bg-gray-50 rounded-xl p-4 space-y-2 text-sm text-gray-500">
 										<div className="flex justify-between">
 											<span>Autoconsumo</span>
-											<span className="font-medium text-gray-700">{result.autoconsumo} kWh</span>
+											<span className="font-medium text-gray-700">{new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(result.autoconsumo)} kWh</span>
 										</div>
 										<div className="flex justify-between">
 											<span>Custo bruto total</span>
-											<span className="font-medium text-gray-700">R$ {result.consumoBrutoTotal.toFixed(2)}</span>
+											<span className="font-medium text-gray-700">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(result.consumoBrutoTotal)}</span>
 										</div>
 										<div className="flex justify-between">
 											<span>Economia total</span>
-											<span className="font-medium text-green-700">R$ {result.economiaTotal.toFixed(2)}</span>
+											<span className="font-medium text-green-700">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(result.economiaTotal)}</span>
 										</div>
 										<div className="flex justify-between">
 											<span>Benefício por unidade</span>
-											<span className="font-medium text-gray-700">R$ {result.beneficioPorUnidade.toFixed(2)}</span>
+											<span className="font-medium text-gray-700">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(result.beneficioPorUnidade)}</span>
 										</div>
 									</div>
 									<div className="bg-gray-50 rounded-xl p-4 font-mono text-xs text-gray-400 space-y-1">
