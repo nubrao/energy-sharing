@@ -217,7 +217,9 @@ describe("parseEnergyBill", () => {
 	});
 
 	it("CELESC — colunas concatenadas (formato real do pdf-parse)", () => {
-		// Simula o texto extraído pelo pdf-parse onde os espaços entre colunas são perdidos
+		// Simula o texto extraído pelo pdf-parse onde os espaços entre colunas são perdidos.
+		// Faturas de geração distribuída Celesc sempre incluem a tabela de rateio ao final,
+		// que é a fonte mais confiável para "Injeção no Período Atual".
 		const text = makeBill([
 			"RESIDENCIAL - RESIDENCIAL - B1 Residencial - MONOFÁSICO",
 			"(0D) Consumo TE",
@@ -233,11 +235,12 @@ describe("parseEnergyBill", () => {
 			"12345678Energia injetada",
 			"Único",
 			"05901,000000,00590",
+			"Injeção no Período Atual 590",
 		]);
 		const result = parseEnergyBill(text);
-		expect(result.consumoKwh).toBe(423);          // 150 + 273 via (0D) (medidor concatenado não parseável)
+		expect(result.consumoKwh).toBe(423);          // 150 + 273 via (0D)
 		expect(result.valorEnergia).toBeCloseTo(52.54, 2); // SUBTOTAL sem espaço
-		expect(result.energiaInjetada).toBe(393);     // (0S) sem espaço entre TUSD e KWH
+		expect(result.energiaInjetada).toBe(590);     // tabela de rateio — total injetado, não a parcela (0S)
 		expect(result.tipoUnidade).toBe("geradora");
 		expect(result.confidence).toBe(0.75);
 	});
@@ -285,6 +288,35 @@ describe("parseEnergyBill", () => {
 		]);
 		const result = parseEnergyBill(text);
 		expect(result.tipoUnidade).toBe("geradora");
+	});
+
+	it("extrai energiaInjetada da tabela de rateio CELESC 'Injeção no Período Atual'", () => {
+		// Reproduz o cenário real: sem linhas 0R/0S para o total, mas com a tabela de rateio
+		const text = makeBill([
+			"Energia Único 0,000 393,000 1,000000 0,000000 393,000",
+			"Energia injetada Único 0,000 590,000 1,000000 0,000000 590,000",
+			"(0S) Energia Inj. TUSD KWH 393,000 -0,381980 -150,23",
+			"Injeção no Período Atual 590",
+		]);
+		const result = parseEnergyBill(text);
+		expect(result.energiaInjetada).toBe(590);
+	});
+
+	it("extrai energiaInjetada da linha de medição CELESC com colunas concatenadas", () => {
+		// pdf-parse às vezes remove espaços entre colunas numéricas
+		const text = "Energia injetada Único0,0009122,0001,0000000,000000590,000";
+		const result = parseEnergyBill(text);
+		expect(result.energiaInjetada).toBe(590);
+	});
+
+	it("não captura 'Energia Inj. TUSD' como energiaInjetada (é crédito parcial, não total)", () => {
+		// 393 é a parcela de crédito da geradora, não o total de 590 injetado
+		const text = makeBill([
+			"(0S) Energia Inj. TUSD KWH 393,000 -0,381980 -150,23",
+			"Consumo kWh 210",
+		]);
+		const result = parseEnergyBill(text);
+		expect(result.energiaInjetada).toBeUndefined();
 	});
 
 	it("tipoUnidade: receptora quando texto só tem tarifa de compensação (sem produção)", () => {

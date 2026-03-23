@@ -131,8 +131,14 @@ export function extractCosip(text: string): number | undefined {
 }
 
 const ENERGIA_INJETADA_PATTERNS = [
+	// CELESC: tabela de rateio — fonte mais direta e confiável.
+	// "Injeção no Período Atual  590"
+	/inje[çc][aã]o\s+no\s+per[ií]odo\s+atual\s+([\d.,]+)/i,
 	// CELESC: linha de medição "Energia injetada Único [anterior] [atual] [fator] [perda] [consumo]"
-	// Tem prioridade sobre as linhas de tarifa (0R)/(0S) que mostram valor compensado, não o total injetado
+	// Versão precisa: casas decimais fixas (3 para leituras/consumo, 6 para fatores) permite
+	// lidar com colunas concatenadas no PDF sem espaços entre elas.
+	/energia\s+injetada\s+[uú]nico\s*\d+[,.]\d{3}\s*\d+[,.]\d{3}\s*\d+[,.]\d{6}\s*\d+[,.]\d{6}\s*(\d+[,.]\d{3})/i,
+	// Versão genérica (fallback) para formatos com espaços
 	/energia\s+injetada\s+[uú]nico\s+[\d.,]+\s+[\d.,]+\s+[\d.,]+\s+[\d.,]+\s+([\d.,]+)/i,
 	// "Energia injetada  kWh  480"
 	/energia\s+injetada\s+kwh\s+([\d.,]+)/i,
@@ -141,9 +147,8 @@ const ENERGIA_INJETADA_PATTERNS = [
 	/cr[eé]dito\s+de\s+energia\s+(?:kwh\s+)?([\d.,]+)(?:\s*kwh)?/i,
 	// "Energia compensada  480 kWh"
 	/energia\s+compensada[^\n]{0,20}([\d.,]+)\s*kwh/i,
-	// CELESC: "Energia Inj. TUSD KWH 197,000" ou "Energia Inj. TUSDKWH393,000" (colunas concatenadas no PDF)
-	// \d{3} para capturar exatamente 3 casas decimais e evitar absorver a coluna seguinte
-	/energia\s+inj\w*\.?\s+tusd\s*kwh\s*(\d+[,.]\d{3})/i,
+	// NOTA: "Energia Inj. TUSD KWH" removido — captura apenas a parcela de crédito da geradora,
+	// não o total injetado na rede.
 ];
 
 // ---------------------------------------------------------------------------
