@@ -21,6 +21,7 @@ export default function Home() {
 	const [result, setResult] = useState<EnergySharingResult | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [showDetails, setShowDetails] = useState(false);
+	const [geradoraFieldsExpanded, setGeradoraFieldsExpanded] = useState(false);
 	// Geradora
 	const [geracaoApp, setGeracaoApp] = useState("");
 	const [injecaoRede, setInjecaoRede] = useState("");
@@ -152,6 +153,8 @@ export default function Home() {
 			}
 
 			setGeradoraPdfStatus(data.confidence < 0.5 ? "warning" : "done");
+			// Auto-expand geradora fields after PDF is loaded
+			setGeradoraFieldsExpanded(true);
 		} catch {
 			setGeradoraPdfStatus("error");
 		}
@@ -193,6 +196,7 @@ export default function Home() {
 		setGeradoraPdfStatus("idle");
 		setPdfWarnings([]);
 		setCalcWarnings([]);
+		setGeradoraFieldsExpanded(false);
 		setResetKey(k => k + 1);
 	}
 
@@ -204,7 +208,7 @@ export default function Home() {
 					<div className="flex items-center justify-center gap-3">
 						<img src="/logo.svg" alt="Rateio Solar" className="w-10 h-10 rounded-xl" />
 						<h1 className="text-3xl font-bold text-gray-900 tracking-tight">
-						Rateio Solar
+							Rateio Solar
 						</h1>
 					</div>
 					<p className="text-gray-500 text-sm">
@@ -237,101 +241,125 @@ export default function Home() {
 						pdfInputIdOverrides={{ geradora: "pdf-geradora" }}
 					/>
 
-					{/* Parâmetros da Geração separator */}
-					<div className="flex items-center gap-2">
-						<p className="text-xs font-medium text-gray-400 uppercase tracking-wide shrink-0">Parâmetros da Geração</p>
-						<div className="flex-1 border-t border-gray-100" />
-					</div>
-
 					{/* Unidade Geradora */}
-					<div className="bg-green-50 border border-green-100 rounded-xl p-4 space-y-3">
-						<div className="flex items-center justify-between">
-							<p className="text-xs font-semibold text-green-700 uppercase tracking-wide">⚡ Unidade Geradora</p>
-							<div>
-								<input
-									type="file"
-									accept="application/pdf"
-									id="pdf-geradora"
-									className="hidden"
-									onChange={(e) => {
-										const f = e.target.files?.[0];
-										if (f) handleGeradoraPdf(f);
-										e.target.value = "";
-									}}
-								/>
-								{geradoraPdfStatus === "idle" && (
-									<label htmlFor="pdf-geradora" className="cursor-pointer text-xs text-green-700 hover:text-green-900 border border-green-300 hover:border-green-500 rounded-lg px-2 py-1.5 transition-colors whitespace-nowrap select-none">
-										📄 Carregar PDF da geradora
-									</label>
-								)}
-								{geradoraPdfStatus === "loading" && (
-									<span className="text-xs text-green-600 animate-pulse border border-green-200 rounded-lg px-2 py-1.5 whitespace-nowrap">⏳ Processando...</span>
-								)}
-								{geradoraPdfStatus === "done" && (
-									<label htmlFor="pdf-geradora" className="cursor-pointer text-xs text-green-700 font-medium py-1.5 whitespace-nowrap select-none" title="Clique para trocar o PDF">
-										✓ Dados extraídos
-									</label>
-								)}
-								{geradoraPdfStatus === "warning" && (
-									<label htmlFor="pdf-geradora" className="cursor-pointer text-xs text-amber-600 font-medium py-1.5 whitespace-nowrap select-none" title="Clique para trocar o PDF">
-										⚠ Verifique os valores
-									</label>
-								)}
-								{geradoraPdfStatus === "error" && (
-									<label htmlFor="pdf-geradora" className="cursor-pointer text-xs text-red-600 border border-red-300 hover:border-red-500 rounded-lg px-2 py-1.5 transition-colors whitespace-nowrap select-none">
-										✗ Erro — tentar novamente
-									</label>
-								)}
-							</div>
+					<div className="border border-green-100 rounded-xl overflow-hidden">
+						{/* Header: label + PDF button + collapse toggle */}
+						<div className="flex items-center gap-2 px-3 py-2.5 bg-green-50">
+							<p className="flex-1 text-xs font-semibold text-green-700 uppercase tracking-wide">⚡ Unidade Geradora</p>
+							<input
+								type="file"
+								accept="application/pdf"
+								id="pdf-geradora"
+								className="hidden"
+								onChange={(e) => {
+									const f = e.target.files?.[0];
+									if (f) handleGeradoraPdf(f);
+									e.target.value = "";
+								}}
+							/>
+							{geradoraPdfStatus === "idle" && (
+								<label htmlFor="pdf-geradora" className="shrink-0 h-10 flex items-center cursor-pointer text-xs text-green-700 hover:text-green-900 border border-green-300 hover:border-green-500 bg-white rounded-lg px-3 transition-colors whitespace-nowrap select-none">
+									📄 Carregar PDF da geradora
+								</label>
+							)}
+							{geradoraPdfStatus === "loading" && (
+								<span className="shrink-0 h-10 flex items-center text-xs text-green-600 animate-pulse border border-green-200 rounded-lg px-3 whitespace-nowrap">⏳ Processando...</span>
+							)}
+							{geradoraPdfStatus === "done" && (
+								<label htmlFor="pdf-geradora" className="shrink-0 h-10 flex items-center cursor-pointer text-xs text-green-600 font-medium border border-green-200 bg-green-50 hover:bg-green-100 rounded-lg px-3 transition-colors whitespace-nowrap select-none" title="Clique para trocar o PDF">
+									✓ PDF carregado
+								</label>
+							)}
+							{geradoraPdfStatus === "warning" && (
+								<label htmlFor="pdf-geradora" className="shrink-0 h-10 flex items-center cursor-pointer text-xs text-amber-600 font-medium border border-amber-200 bg-amber-50 hover:bg-amber-100 rounded-lg px-3 transition-colors whitespace-nowrap select-none" title="Clique para trocar o PDF">
+									⚠ Verificar
+								</label>
+							)}
+							{geradoraPdfStatus === "error" && (
+								<label htmlFor="pdf-geradora" className="shrink-0 h-10 flex items-center cursor-pointer text-xs text-red-600 border border-red-300 hover:border-red-400 bg-red-50 rounded-lg px-3 transition-colors whitespace-nowrap select-none">
+									✗ Erro — tentar novamente
+								</label>
+							)}
+
+							{/* Collapse toggle — only when fields are available */}
+							{(geradoraPdfStatus !== "idle" || geracaoApp !== "" || injecaoRede !== "" || precoKwh !== "") && (
+								<button
+									type="button"
+									onClick={() => setGeradoraFieldsExpanded(v => !v)}
+									className="shrink-0 h-10 w-8 flex items-center justify-center text-green-400 hover:text-green-700 transition-colors"
+									aria-label={geradoraFieldsExpanded ? "Ocultar campos" : "Ver campos"}
+								>
+									<span className="text-sm leading-none">{geradoraFieldsExpanded ? "▴" : "▾"}</span>
+								</button>
+							)}
 						</div>
 
-						<div className="grid sm:grid-cols-3 gap-3">
-							<div>
-								<label className="block text-xs font-medium text-green-700 mb-1">
-									Geração total do inversor (kWh) <span className="text-red-400">*</span>
-								</label>
-								<input
-									type="number"
-									value={geracaoApp}
-									onChange={(e) => setGeracaoApp(e.target.value)}
-									placeholder="801"
-									min="0"
-									step="0.01"
-									className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
-								/>
-								<p className="text-xs text-green-600 mt-1">App do inversor — total gerado no período</p>
+						{/* Fields — hidden until PDF loaded or manual expand */}
+						{geradoraFieldsExpanded && (
+							<div className="px-3 pb-3 pt-2 border-t border-green-100">
+								<div className="grid sm:grid-cols-3 gap-3">
+									<div>
+										<label className="block text-xs font-medium text-green-700 mb-1">
+											Geração total do inversor (kWh) <span className="text-red-400">*</span>
+										</label>
+										<input
+											type="number"
+											value={geracaoApp}
+											onChange={(e) => setGeracaoApp(e.target.value)}
+											placeholder="999"
+											min="0"
+											step="0.01"
+											className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
+										/>
+										<p className="text-xs text-green-600 mt-1">App do inversor — total gerado no período</p>
+									</div>
+									<div>
+										<label className="block text-xs font-medium text-green-700 mb-1">
+											Energia injetada na rede (kWh) <span className="text-red-400">*</span>
+										</label>
+										<input
+											type="number"
+											value={injecaoRede}
+											onChange={(e) => setInjecaoRede(e.target.value)}
+											placeholder="999"
+											min="0"
+											step="0.01"
+											className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
+										/>
+										<p className="text-xs text-green-600 mt-1">Fatura da geradora — injetado à distribuidora</p>
+									</div>
+									<div>
+										<label className="block text-xs font-medium text-green-700 mb-1">
+											Tarifa média (R$/kWh) <span className="text-red-400">*</span>
+										</label>
+										<input
+											type="number"
+											value={precoKwh}
+											onChange={(e) => setPrecoKwh(e.target.value)}
+											placeholder="0,832352	"
+											min="0"
+											step="0.001"
+											className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
+										/>
+										<p className="text-xs text-green-600 mt-1">TE + TUSD combinados por kWh</p>
+									</div>
+								</div>
 							</div>
-							<div>
-								<label className="block text-xs font-medium text-green-700 mb-1">
-									Energia injetada na rede (kWh) <span className="text-red-400">*</span>
-								</label>
-								<input
-									type="number"
-									value={injecaoRede}
-									onChange={(e) => setInjecaoRede(e.target.value)}
-									placeholder="651"
-									min="0"
-									step="0.01"
-									className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
-								/>
-								<p className="text-xs text-green-600 mt-1">Fatura da geradora — injetado à distribuidora</p>
+						)}
+
+						{/* Manual prompt — when still idle and no data entered */}
+						{geradoraPdfStatus === "idle" && geracaoApp === "" && injecaoRede === "" && precoKwh === "" && (
+							<div className="px-3 py-2 border-t border-green-100 flex items-center justify-between">
+								<span className="text-xs text-gray-300">Campos preenchidos automaticamente após o PDF</span>
+								<button
+									type="button"
+									onClick={() => setGeradoraFieldsExpanded(true)}
+									className="text-xs text-blue-400 hover:text-blue-600 underline underline-offset-2 transition-colors shrink-0 ml-3"
+								>
+									Preencher manualmente
+								</button>
 							</div>
-							<div>
-								<label className="block text-xs font-medium text-green-700 mb-1">
-									Tarifa média (R$/kWh) <span className="text-red-400">*</span>
-								</label>
-								<input
-									type="number"
-									value={precoKwh}
-									onChange={(e) => setPrecoKwh(e.target.value)}
-									placeholder="0.844"
-									min="0"
-									step="0.001"
-									className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
-								/>
-								<p className="text-xs text-green-600 mt-1">TE + TUSD combinados por kWh</p>
-							</div>
-						</div>
+						)}
 					</div>
 
 					{error && (
