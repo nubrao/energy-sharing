@@ -135,6 +135,7 @@ export default function Home() {
 				if (i !== 0) return u;
 				return {
 					...u,
+					name: data.unidadeConsumidora ?? u.name,
 					consumoBruto: data.consumoKwh !== undefined ? String(data.consumoKwh) : u.consumoBruto,
 					valorFatura: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorFatura,
 					cosip: data.cosip !== undefined ? String(data.cosip) : u.cosip,
@@ -161,6 +162,7 @@ export default function Home() {
 			if (u.id !== unitId) return u;
 			return {
 				...u,
+				name: bill.unidadeConsumidora ?? u.name,
 				consumoBruto: bill.consumoKwh !== undefined ? String(bill.consumoKwh) : u.consumoBruto,
 				valorFatura: bill.valorEnergia !== undefined ? String(bill.valorEnergia) : u.valorFatura,
 				cosip: bill.cosip !== undefined ? String(bill.cosip) : u.cosip,
@@ -349,8 +351,8 @@ export default function Home() {
 						onClick={handleCalculate}
 						disabled={geradoraPdfStatus === "idle"}
 						className={`w-full font-semibold py-2.5 px-4 rounded-xl transition-colors ${geradoraPdfStatus === "idle"
-								? "bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200"
-								: "bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white"
+							? "bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200"
+							: "bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white"
 							}`}
 					>
 						{geradoraPdfStatus === "idle" ? "Envie a fatura da geradora para calcular" : "Calcular Rateio"}

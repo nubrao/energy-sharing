@@ -26,6 +26,7 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 	const [showHelp, setShowHelp] = useState(false);
 	const [focusedValorId, setFocusedValorId] = useState<string | null>(null);
 	const [pdfStatuses, setPdfStatuses] = useState<Record<string, PdfStatus>>({});
+	const [detectedTypes, setDetectedTypes] = useState<Record<string, "geradora" | "receptora">>({});
 
 	function addUnit() {
 		const id = String(Date.now());
@@ -69,12 +70,15 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 					u.id === unitId
 						? {
 							...u,
+							name: data.unidadeConsumidora ?? u.name,
 							consumoBruto: data.consumoKwh !== undefined ? String(data.consumoKwh) : u.consumoBruto,
+							cosip: data.cosip !== undefined ? String(data.cosip) : u.cosip,
 							valorFatura: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorFatura,
 						}
 						: u
 				)
 			);
+			setDetectedTypes((prev) => ({ ...prev, [unitId]: data.tipoUnidade }));
 			setPdfStatuses((prev) => ({
 				...prev,
 				[unitId]: data.confidence < 0.5 ? "warning" : "done",
@@ -145,6 +149,11 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 				const pdfStatus = overridePdfStatuses?.[unit.id] ?? pdfStatuses[unit.id] ?? "idle";
 				const externalPdfId = pdfInputIdOverrides?.[unit.id];
 				const inputId = externalPdfId ?? `pdf-${unit.id}`;
+				const nameIsGeradora = isGeradora || detectedTypes[unit.id] === "geradora";
+				const nameInputClass = `w-full h-10 border rounded-lg px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:border-transparent ${nameIsGeradora
+						? "border-green-400 focus:ring-green-500"
+						: "border-gray-200 focus:ring-blue-500"
+					}`;
 				return (
 					<div
 						key={unit.id}
@@ -159,7 +168,7 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 								value={unit.name}
 								onChange={(e) => updateUnit(unit.id, "name", e.target.value)}
 								placeholder="Nome da unidade"
-								className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+								className={nameInputClass}
 							/>
 						</div>
 

@@ -25,6 +25,8 @@ export type ParsedBill = {
 	tipoUnidade: "geradora" | "receptora";
 	/** Fração entre 0 e 1 dos campos encontrados */
 	confidence: number;
+	/** Número da unidade consumidora (UC) extraído da fatura */
+	unidadeConsumidora?: string;
 };
 
 // ---------------------------------------------------------------------------
@@ -64,6 +66,10 @@ const CONSUMO_PATTERNS = [
 	/total\s+de\s+consumo\s*[:\-]?\s*([\d.,]+)\s*kwh/i,
 	// "Consumo faturado: 350 kWh"
 	/consumo\s+faturado\s*[:\-]?\s*([\d.,]+)\s*kwh/i,
+	// CELESC tabela de rateio: "Consumo Geradora no Período Atual  393"
+	/consumo\s+geradora\s+no\s+per[ií]odo\s+atual\s+([\d.,]+)/i,
+	// CELESC tabela de rateio: "Consumo Beneficiária no Período Atual  590"
+	/consumo\s+benefici[aá]ria\s+no\s+per[ií]odo\s+atual\s+([\d.,]+)/i,
 	// linha genérica "350 kWh" perto da palavra "consumo" — usada como fallback
 	/consumo[^\n]{0,30}([\d.,]+)\s*kwh/i,
 	// CELESC: linha de medição "Energia Único [leitAnterior] [leitAtual] [fator] [perda] [consumo]"
@@ -150,6 +156,20 @@ const ENERGIA_INJETADA_PATTERNS = [
 	// NOTA: "Energia Inj. TUSD KWH" removido — captura apenas a parcela de crédito da geradora,
 	// não o total injetado na rede.
 ];
+
+// ---------------------------------------------------------------------------
+// Número da Unidade Consumidora
+// ---------------------------------------------------------------------------
+
+/**
+ * Extrai o número da Unidade Consumidora (UC) da caixa de identificação da fatura.
+ * Celesc apresenta "UNIDADE CONSUMIDORA" seguido do número em linha própria ou na mesma linha.
+ * Ex: "UNIDADE CONSUMIDORA\n 12345670" ou "Unidade Consumidora: 12345670"
+ */
+function extractUnidadeConsumidora(text: string): string | undefined {
+	const m = text.match(/unidade\s+consumidora\s*[:\n]?\s*(\d{5,10})/i);
+	return m?.[1];
+}
 
 // ---------------------------------------------------------------------------
 // Tarifa Celesc: extrai preço unitário TE + TUSD
@@ -269,6 +289,7 @@ export function parseEnergyBill(text: string): ParsedBill {
 		(v) => v !== undefined
 	).length;
 	const confidence = found / 4;
+	const unidadeConsumidora = extractUnidadeConsumidora(normalized);
 
-	return { consumoKwh, valorEnergia, energiaGerada, energiaInjetada, precoKwh, cosip, documentoValido, tipoUnidade, confidence };
+	return { consumoKwh, valorEnergia, energiaGerada, energiaInjetada, precoKwh, cosip, documentoValido, tipoUnidade, confidence, unidadeConsumidora };
 }
