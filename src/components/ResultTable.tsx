@@ -62,22 +62,22 @@ export default function ResultTable({ result }: Props) {
 			{/* Summary cards */}
 			<div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
 				<div className="bg-blue-50 rounded-xl p-3 text-center">
-					<p className="text-xs font-medium text-blue-500 uppercase tracking-wide">Autoconsumo</p>
+					<p className="text-xs font-medium text-blue-500 tracking-wide">Autoconsumo</p>
 					<p className="text-lg font-bold text-blue-800 mt-1">{formatNumber(result.autoconsumo)} kWh</p>
 					<p className="text-[10px] text-blue-400 mt-1 leading-tight">energia gerada e usada antes de ir pra rede</p>
 				</div>
 				<div className="bg-green-50 rounded-xl p-3 text-center">
-					<p className="text-xs font-medium text-green-600 uppercase tracking-wide">Economia Total</p>
+					<p className="text-xs font-medium text-green-600 tracking-wide">Economia Total</p>
 					<p className="text-lg font-bold text-green-800 mt-1">{formatCurrency(result.economiaTotal)}</p>
 					<p className="text-[10px] text-green-500 mt-1 leading-tight">quanto o grupo economizou com a geração solar</p>
 				</div>
 				<div className="bg-green-50 rounded-xl p-3 text-center">
-					<p className="text-xs font-medium text-green-600 uppercase tracking-wide">Benefício / Unidade</p>
+					<p className="text-xs font-medium text-green-600 tracking-wide">Benefício / Unidade</p>
 					<p className="text-lg font-bold text-green-800 mt-1">{formatCurrency(result.beneficioPorUnidade)}</p>
 					<p className="text-[10px] text-green-500 mt-1 leading-tight">a parte da economia que cabe a cada unidade</p>
 				</div>
 				<div className="bg-blue-50 rounded-xl p-3 text-center">
-					<p className="text-xs font-medium text-blue-500 uppercase tracking-wide">Total Pago</p>
+					<p className="text-xs font-medium text-blue-500 tracking-wide">Total Pago</p>
 					<p className="text-lg font-bold text-blue-800 mt-1">{formatCurrency(result.pagamentoRealTotal)}</p>
 					<p className="text-[10px] text-blue-400 mt-1 leading-tight">soma das faturas líquidas de todas as unidades</p>
 				</div>
@@ -101,14 +101,14 @@ export default function ResultTable({ result }: Props) {
 						{/* Card body: 3-col data grid */}
 						<div className="grid grid-cols-3 divide-x divide-gray-50 border-t border-gray-100">
 							<div className="px-3 py-2.5">
-								<p className="text-[10px] text-gray-400 uppercase tracking-wide leading-tight">
+								<p className="text-[10px] text-gray-400 tracking-wide leading-tight">
 									C. Bruto
-									<InfoTip text="O que a unidade teria pago se não houvesse geração solar — consumo em kWh multiplicado pela tarifa." />
+									<InfoTip text="O que a unidade teria pago se não houvesse geração solar; consumo em kWh multiplicado pela tarifa." />
 								</p>
 								<p className="text-sm text-gray-600 mt-1">{formatCurrency(u.custoBruto)}</p>
 							</div>
 							<div className="px-3 py-2.5">
-								<p className="text-[10px] text-gray-400 uppercase tracking-wide leading-tight">
+								<p className="text-[10px] text-gray-400 tracking-wide leading-tight">
 									Fatura Líq.
 									<InfoTip text="O que a unidade de fato pagou à distribuidora, sem COSIP e sem juros ou multas." />
 								</p>
@@ -116,13 +116,13 @@ export default function ResultTable({ result }: Props) {
 								{u.cosip > 0 && (
 									<p className="text-[10px] text-gray-400 mt-0.5">
 										+ COSIP
-										<InfoTip text="Contribuição de Iluminação Pública. Cobrança municipal fixa, excluída do rateio — cada unidade paga a sua." />
+										<InfoTip text="Contribuição de Iluminação Pública. Cobrança municipal fixa, excluída do rateio; cada unidade paga a sua." />
 										{" "}{formatCurrency(u.cosip)}
 									</p>
 								)}
 							</div>
 							<div className="px-3 py-2.5">
-								<p className="text-[10px] text-gray-400 uppercase tracking-wide leading-tight">
+								<p className="text-[10px] text-gray-400 tracking-wide leading-tight">
 									C. Justo
 									<InfoTip text="O que a unidade deveria pagar depois de receber sua parte igual da economia solar." />
 								</p>
