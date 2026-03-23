@@ -120,91 +120,91 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 
 				return (
 					<div key={unit.id} className="border border-gray-100 rounded-xl overflow-hidden">
-						{/* Card header: name + PDF button | spacer | collapse + remove */}
-						<div className="flex items-center gap-2 px-3 py-2.5 bg-gray-50">
-							{/* Name input */}
-							<div className="w-[128px] sm:w-[240px] shrink-0">
-								<input
-									type="text"
-									value={unit.name}
-									onChange={(e) => updateUnit(unit.id, "name", e.target.value)}
-									placeholder="Nome da unidade"
-									className={nameInputClass}
-								/>
+						{/* Card header: [name + PDF + remove] | [collapse] */}
+						<div className="flex items-center justify-between gap-2 px-3 py-2.5 bg-gray-50">
+							{/* Left group: name + PDF button + remove */}
+							<div className="flex items-center gap-2 min-w-0">
+								{/* Name input */}
+								<div className="w-[112px] sm:w-[240px] shrink-0">
+									<input
+										type="text"
+										value={unit.name}
+										onChange={(e) => updateUnit(unit.id, "name", e.target.value)}
+										placeholder="Nome da unidade"
+										className={nameInputClass}
+									/>
+								</div>
+
+								{/* PDF button */}
+								{!externalPdfId && (
+									<input
+										type="file"
+										accept="application/pdf"
+										id={`pdf-${unit.id}`}
+										className="hidden"
+										onChange={(e) => {
+											const f = e.target.files?.[0];
+											if (f) handlePdfFile(unit.id, f);
+											e.target.value = "";
+										}}
+									/>
+								)}
+								{pdfStatus === "idle" && (
+									<label
+										htmlFor={inputId}
+										className="shrink-0 h-10 flex items-center cursor-pointer text-xs text-blue-500 hover:text-blue-700 border border-blue-200 hover:border-blue-400 bg-white rounded-lg px-3 transition-colors select-none whitespace-nowrap"
+									>
+										Carregar PDF
+									</label>
+								)}
+								{pdfStatus === "loading" && (
+									<span className="shrink-0 h-10 flex items-center text-xs text-gray-400 animate-pulse border border-gray-200 rounded-lg px-3 whitespace-nowrap">
+										Processando...
+									</span>
+								)}
+								{pdfStatus === "done" && (
+									<label
+										htmlFor={inputId}
+										className="shrink-0 h-10 flex items-center cursor-pointer text-xs text-green-600 font-medium border border-green-200 bg-green-50 hover:bg-green-100 rounded-lg px-3 transition-colors select-none whitespace-nowrap"
+										title="Clique para trocar o PDF"
+									>
+										PDF carregado
+									</label>
+								)}
+								{pdfStatus === "warning" && (
+									<label
+										htmlFor={inputId}
+										className="shrink-0 h-10 flex items-center cursor-pointer text-xs text-amber-600 font-medium border border-amber-200 bg-amber-50 hover:bg-amber-100 rounded-lg px-3 transition-colors select-none whitespace-nowrap"
+										title="Clique para trocar o PDF"
+									>
+										Verificar
+									</label>
+								)}
+								{pdfStatus === "error" && (
+									<label
+										htmlFor={inputId}
+										className="shrink-0 h-10 flex items-center cursor-pointer text-xs text-red-500 border border-red-200 bg-red-50 hover:bg-red-100 rounded-lg px-3 transition-colors select-none whitespace-nowrap"
+										title="Clique para tentar novamente"
+									>
+										Erro — tentar novamente
+									</label>
+								)}
+
+								{/* Remove button — inside left group, next to PDF button */}
+								{!isGeradora && (
+									<button
+										onClick={() => removeUnit(unit.id)}
+										disabled={units.length <= 2}
+										title="Remover unidade"
+										aria-label={`Remover ${unit.name}`}
+										className="shrink-0 text-gray-300 hover:text-red-400 disabled:opacity-20 disabled:cursor-not-allowed text-xl leading-none transition-colors"
+									>
+										×
+									</button>
+								)}
 							</div>
 
-							{/* PDF button */}
-							{!externalPdfId && (
-								<input
-									type="file"
-									accept="application/pdf"
-									id={`pdf-${unit.id}`}
-									className="hidden"
-									onChange={(e) => {
-										const f = e.target.files?.[0];
-										if (f) handlePdfFile(unit.id, f);
-										e.target.value = "";
-									}}
-								/>
-							)}
-							{pdfStatus === "idle" && (
-								<label
-									htmlFor={inputId}
-									className="shrink-0 h-10 flex items-center cursor-pointer text-xs text-blue-500 hover:text-blue-700 border border-blue-200 hover:border-blue-400 bg-white rounded-lg px-3 transition-colors select-none whitespace-nowrap"
-								>
-									📄 Carregar PDF
-								</label>
-							)}
-							{pdfStatus === "loading" && (
-								<span className="shrink-0 h-10 flex items-center text-xs text-gray-400 animate-pulse border border-gray-200 rounded-lg px-3 whitespace-nowrap">
-									⏳ Processando...
-								</span>
-							)}
-							{pdfStatus === "done" && (
-								<label
-									htmlFor={inputId}
-									className="shrink-0 h-10 flex items-center cursor-pointer text-xs text-green-600 font-medium border border-green-200 bg-green-50 hover:bg-green-100 rounded-lg px-3 transition-colors select-none whitespace-nowrap"
-									title="Clique para trocar o PDF"
-								>
-									✓ PDF carregado
-								</label>
-							)}
-							{pdfStatus === "warning" && (
-								<label
-									htmlFor={inputId}
-									className="shrink-0 h-10 flex items-center cursor-pointer text-xs text-amber-600 font-medium border border-amber-200 bg-amber-50 hover:bg-amber-100 rounded-lg px-3 transition-colors select-none whitespace-nowrap"
-									title="Clique para trocar o PDF"
-								>
-									⚠ Verificar
-								</label>
-							)}
-							{pdfStatus === "error" && (
-								<label
-									htmlFor={inputId}
-									className="shrink-0 h-10 flex items-center cursor-pointer text-xs text-red-500 border border-red-200 bg-red-50 hover:bg-red-100 rounded-lg px-3 transition-colors select-none whitespace-nowrap"
-									title="Clique para tentar novamente"
-								>
-									✗ Erro — tentar novamente
-								</label>
-							)}
-
-							{/* Spacer */}
-							<div className="flex-1" />
-
-							{/* Remove button — after collapse so layout stays consistent */}
-							{!isGeradora && (
-								<button
-									onClick={() => removeUnit(unit.id)}
-									disabled={units.length <= 2}
-									title="Remover unidade"
-									aria-label={`Remover ${unit.name}`}
-									className="shrink-0 text-gray-300 hover:text-red-400 disabled:opacity-20 disabled:cursor-not-allowed text-xl leading-none transition-colors"
-								>
-									×
-								</button>
-							)}
-
-							{/* Collapse toggle — only shown when fields are available */}
+							{/* Collapse toggle — always flush right, never hidden */}
 							{showFields && (
 								<button
 									type="button"
