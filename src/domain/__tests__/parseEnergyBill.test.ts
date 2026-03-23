@@ -149,11 +149,12 @@ describe("parseEnergyBill", () => {
 		expect(result.valorEnergia).toBeCloseTo(348.16, 2);
 	});
 
-	it("CELESC — extrai energiaInjetada de 'Energia Inj. TUSD KWH'", () => {
-		// Fallback: sem linha de medidor, usa tarifa
+	it("CELESC — 'Energia Inj. TUSD KWH' sozinho não determina energiaInjetada (parcela, não total)", () => {
+		// (0S) representa a parcela do crédito da geradora, não o total injetado na rede.
+		// Sem linha de medidor ou tabela de rateio, não é possível determinar o total.
 		const text = "(0S) Energia Inj. TUSD \tKWH 197,000 \t-0,381980 \t-75,25";
 		const result = parseEnergyBill(text);
-		expect(result.energiaInjetada).toBe(197);
+		expect(result.energiaInjetada).toBeUndefined();
 	});
 
 	it("CELESC — prioriza leitura do medidor sobre tarifa para energiaInjetada", () => {
@@ -188,11 +189,12 @@ describe("parseEnergyBill", () => {
 			"(0S) Energia Inj. TUSD \tKWH 197,000 \t-0,381980 \t-75,25",
 			"SUBTOTAL \t348,16",
 			"654321 \tEnergia \tÚnico \t2.708 \t3.298 \t1,00000 \t0,00 \t590",
+			"Injeção no Período Atual 197",
 		]);
 		const result = parseEnergyBill(text);
 		expect(result.consumoKwh).toBe(590);          // único medidor de consumo
 		expect(result.valorEnergia).toBeCloseTo(348.16, 2);
-		expect(result.energiaInjetada).toBe(197);     // sem medidor → usa tarifa (0S)
+		expect(result.energiaInjetada).toBe(197);     // tabela de rateio — total injetado na rede
 		expect(result.energiaGerada).toBeUndefined();
 		expect(result.confidence).toBe(0.75);
 	});
