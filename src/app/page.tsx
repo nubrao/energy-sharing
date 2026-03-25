@@ -245,7 +245,7 @@ export default function Home() {
 					<div className="border border-green-100 rounded-xl overflow-hidden">
 						{/* Header: label + PDF button + collapse toggle */}
 						<div className="flex items-center gap-2 px-3 py-2.5 bg-green-50">
-							<p className="flex-1 text-xs font-semibold text-green-700 uppercase tracking-wide">⚡ Unidade Geradora</p>
+							<p className="flex-1 text-xs font-semibold text-green-700 uppercase tracking-wide">Informações da Unidade Geradora</p>
 							<input
 								type="file"
 								accept="application/pdf"
@@ -257,11 +257,6 @@ export default function Home() {
 									e.target.value = "";
 								}}
 							/>
-							{geradoraPdfStatus === "idle" && (
-								<label htmlFor="pdf-geradora" className="shrink-0 h-10 flex items-center cursor-pointer text-xs text-green-700 hover:text-green-900 border border-green-300 hover:border-green-500 bg-white rounded-lg px-3 transition-colors whitespace-nowrap select-none">
-									📄 Carregar PDF da geradora
-								</label>
-							)}
 							{geradoraPdfStatus === "loading" && (
 								<span className="shrink-0 h-10 flex items-center text-xs text-green-600 animate-pulse border border-green-200 rounded-lg px-3 whitespace-nowrap">⏳ Processando...</span>
 							)}
@@ -306,7 +301,7 @@ export default function Home() {
 											type="number"
 											value={geracaoApp}
 											onChange={(e) => setGeracaoApp(e.target.value)}
-											placeholder="999"
+											placeholder="000"
 											min="0"
 											step="0.01"
 											className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
@@ -321,7 +316,7 @@ export default function Home() {
 											type="number"
 											value={injecaoRede}
 											onChange={(e) => setInjecaoRede(e.target.value)}
-											placeholder="999"
+											placeholder="000"
 											min="0"
 											step="0.01"
 											className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
@@ -336,7 +331,7 @@ export default function Home() {
 											type="number"
 											value={precoKwh}
 											onChange={(e) => setPrecoKwh(e.target.value)}
-											placeholder="0,832352	"
+											placeholder="0,00000"
 											min="0"
 											step="0.001"
 											className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
@@ -350,7 +345,6 @@ export default function Home() {
 						{/* Manual prompt — when still idle and no data entered */}
 						{geradoraPdfStatus === "idle" && geracaoApp === "" && injecaoRede === "" && precoKwh === "" && (
 							<div className="px-3 py-2 border-t border-green-100 flex items-center justify-between">
-								<span className="text-xs text-gray-300">Campos preenchidos automaticamente após o PDF</span>
 								<button
 									type="button"
 									onClick={() => setGeradoraFieldsExpanded(true)}

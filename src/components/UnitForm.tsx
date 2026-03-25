@@ -281,7 +281,6 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 						{/* Manual entry prompt — shown when PDF not yet loaded and no data */}
 						{!showFields && (
 							<div className="px-3 py-2 border-t border-gray-100 flex items-center justify-between">
-								<span className="text-xs text-gray-300">Campos preenchidos automaticamente após o PDF</span>
 								<button
 									type="button"
 									onClick={() => {
