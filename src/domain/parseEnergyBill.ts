@@ -19,6 +19,8 @@ export type ParsedBill = {
 	precoKwh?: number;
 	/** COSIP / CIP (Contribuição de Iluminação Pública) em R$ */
 	cosip?: number;
+	/** Multas, juros e correção monetária em R$ (ex: atraso no pagamento) */
+	multasJuros?: number;
 	/** Indica se o PDF parece ser uma fatura de energia elétrica */
 	documentoValido: boolean;
 	/** Tipo detectado da unidade com base no conteúdo da fatura */
@@ -85,7 +87,11 @@ const VALOR_ENERGIA_PATTERNS = [
 	/energia\s+ativa[^\n]{0,40}r?\$?\s*([\d.,]+)/i,
 	// "Subtotal Energia  234,56"
 	/subtotal\s+energia[^\n]{0,20}r?\$?\s*([\d.,]+)/i,
+	// CELESC: linha "TOTAL 81,96" — valor total da fatura (inclui COSIP, multas e juros).
+	// Deve ter prioridade sobre SUBTOTAL para que o engine possa subtrair cosip/multasJuros.
+	/^TOTAL\s+([\d.,]+)/im,
 	// CELESC / genérico: primeira linha "SUBTOTAL348,16" ou "SUBTOTAL 348,16" (encargos de energia líquidos)
+	// Usado como fallback quando não há linha TOTAL (ex: faturas sem multas/COSIP separados).
 	/^SUBTOTAL\s*([\d.,]+)/im,
 ];
 
@@ -134,6 +140,75 @@ export function extractCosip(text: string): number | undefined {
 
 	// Fallback: outros formatos de fatura
 	return extract(text, COSIP_PATTERNS);
+}
+
+// ---------------------------------------------------------------------------
+// Multas, Juros e Correção Monetária
+// ---------------------------------------------------------------------------
+
+/**
+ * Extrai multas, juros e correção monetária da fatura.
+ * Retorna a soma de todos os valores encontrados acima de zero.
+ *
+ * Formatos comuns em faturas brasileiras:
+ *   - "Multas, Juros e Correção Monetária  15,93"
+ *   - Celesc: itens separados (8H) Correção Monetária + (AH) Juros MM/YYYY + (AM) Multa MM/YYYY
+ *   - Genérico: "Multas, Juros e Correção Monetária  15,93"
+ */
+export function extractMultasJuros(text: string): number | undefined {
+	// Normaliza: remove diacríticos para robustez com texto extraído de PDF
+	const t = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+	let total = 0;
+	let found = false;
+
+	// Padrão 1: Celesc — descrição na linha 1, números concatenados na linha 2
+	// Formato real extraído por pdf-parse:
+	//   "(8H) Correção Monetária\n0,0000,0000002,560,000,..."
+	//   "(AH) Juros  02/2026\n0,0000,0000000,250,000,..."
+	// [^\n]* consome a linha de descrição (incluindo dígitos de data como "02/2026")
+	// \s* entre os campos lida com 0 ou + espaços (na prática são 0)
+	const RE_CELESC_CODES = /\((8h|ah|am)\)[^\n]*\n\s*0,\d{3}\s*0,\d{6}\s*(\d+,\d{2})/g;
+	let m: RegExpExecArray | null;
+	while ((m = RE_CELESC_CODES.exec(t)) !== null) {
+		const n = parseBR(m[2]);
+		if (!isNaN(n) && n > 0) {
+			total += n;
+			found = true;
+		}
+	}
+	if (found) return Math.round(total * 100) / 100;
+
+	// Padrão 2: linha combinada genérica — "Multas, Juros e Correção Monetária  15,93"
+	// Pega o último valor R$ > 0 na linha que contém "multa(s)" e "juros"
+	const lineMatch = /^[^\n]*multas?[^\n]*juros[^\n]*/m.exec(t);
+	if (lineMatch) {
+		const nums = [...lineMatch[0].matchAll(/(\d+,\d{2})\b/g)]
+			.map((m) => parseBR(m[1]))
+			.filter((n) => !isNaN(n) && n > 0 && n < 100_000);
+		if (nums.length > 0) return nums[nums.length - 1];
+	}
+
+	// Padrão 3: componentes individuais para outras distribuidoras (CEMIG, Enel, etc.)
+	const RE_INDIVIDUAL = [
+		/\bmulta\s+(?:por\s+)?(?:atraso|mora)\b[^\d\n]{0,40}([\d.,]+)/,
+		/\bjuros\s+(?:de\s+)?mora\b[^\d\n]{0,40}([\d.,]+)/,
+		/\bjuros\s+s\/\s*atraso\b[^\d\n]{0,40}([\d.,]+)/,
+		/correc.o\s+monetaria\b[^\d\n]{0,40}([\d.,]+)/,
+	];
+	const usedValues = new Set<number>();
+	for (const re of RE_INDIVIDUAL) {
+		const match = t.match(re);
+		if (match?.[1]) {
+			const n = parseBR(match[1]);
+			if (!isNaN(n) && n > 0 && !usedValues.has(n)) {
+				total += n;
+				found = true;
+				usedValues.add(n);
+			}
+		}
+	}
+	return found ? Math.round(total * 100) / 100 : undefined;
 }
 
 const ENERGIA_INJETADA_PATTERNS = [
@@ -284,6 +359,7 @@ export function parseEnergyBill(text: string): ParsedBill {
 	const energiaInjetada = extract(normalized, ENERGIA_INJETADA_PATTERNS);
 	const precoKwh = extractTariff(normalized);
 	const cosip = extractCosip(normalized);
+	const multasJuros = extractMultasJuros(normalized);
 
 	const found = [consumoKwh, valorEnergia, energiaGerada, energiaInjetada].filter(
 		(v) => v !== undefined
@@ -291,5 +367,5 @@ export function parseEnergyBill(text: string): ParsedBill {
 	const confidence = found / 4;
 	const unidadeConsumidora = extractUnidadeConsumidora(normalized);
 
-	return { consumoKwh, valorEnergia, energiaGerada, energiaInjetada, precoKwh, cosip, documentoValido, tipoUnidade, confidence, unidadeConsumidora };
+	return { consumoKwh, valorEnergia, energiaGerada, energiaInjetada, precoKwh, cosip, multasJuros, documentoValido, tipoUnidade, confidence, unidadeConsumidora };
 }

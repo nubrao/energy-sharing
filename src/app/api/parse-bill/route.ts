@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
 	} catch (e) {
 		const msg = e instanceof Error ? e.message : String(e);
 		console.error("[parse-bill] PDF parse error:", msg);
-		return NextResponse.json(	
+		return NextResponse.json(
 			{ error: "Não foi possível ler o PDF. Verifique se o arquivo não está protegido por senha.", detail: msg },
 			{ status: 422 }
 		);

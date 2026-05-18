@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseEnergyBill, extractTariff, extractCosip } from "../parseEnergyBill";
+import { parseEnergyBill, extractTariff, extractCosip, extractMultasJuros } from "../parseEnergyBill";
 
 // Helpers para montar textos de fatura simulados
 function makeBill(parts: string[]): string {
@@ -147,6 +147,20 @@ describe("parseEnergyBill", () => {
 		]);
 		const result = parseEnergyBill(text);
 		expect(result.valorEnergia).toBeCloseTo(348.16, 2);
+	});
+
+	it("CELESC — extrai valorEnergia da linha TOTAL quando presente (tem prioridade sobre SUBTOTAL)", () => {
+		// Fatura completa: SUBTOTAL de energia + COSIP + TOTAL geral
+		// Engine espera valorFatura = TOTAL (inclui COSIP, multas) para subtrair cosip/multasJuros
+		const text = makeBill([
+			"(0D) Consumo TE \tKWH 150,000 \t0,373933 \t56,09",
+			"SUBTOTAL \t348,16",
+			"(C0) COSIP Municipal \t32,94",
+			"SUBTOTAL \t54,17",
+			"TOTAL \t81,96",
+		]);
+		const result = parseEnergyBill(text);
+		expect(result.valorEnergia).toBeCloseTo(81.96, 2);
 	});
 
 	it("CELESC — 'Energia Inj. TUSD KWH' sozinho não determina energiaInjetada (parcela, não total)", () => {
@@ -417,5 +431,60 @@ describe("extractCosip", () => {
 
 	it("retorna undefined quando não há COSIP", () => {
 		expect(extractCosip("Consumo kWh 350 Valor R$ 200,00")).toBeUndefined();
+	});
+});
+
+describe("extractMultasJuros", () => {
+	// Celesc: pdf-parse extrai descrição em uma linha e valores concatenados (sem espaços) na linha seguinte
+	it("extrai Celesc — (AH) Juros + (AM) Multa + (8H) Correção somados (geradora UC 12345670)", () => {
+		const text = [
+			"(8H) Correção Monetária",
+			"0,0000,0000002,560,000,000,000,000,000000",
+			"(AH) Juros  02/2026",
+			"0,0000,0000000,250,000,000,000,000,000000",
+			"(AH) Juros  02/2026",
+			"0,0000,0000003,620,000,000,000,000,000000",
+			"(AM) Multa  02/2026",
+			"0,0000,0000009,500,000,000,000,000,000000",
+		].join("\n");
+		expect(extractMultasJuros(text)).toBeCloseTo(15.93, 2);
+	});
+
+	it("extrai Celesc — receptora UC 7682212 (8H 0,65 + AH 0,08 + AH 0,92 + AM 6,96 = 8,61)", () => {
+		const text = [
+			"(8H) Correção Monetária",
+			"0,0000,0000000,650,000,000,000,000,000000",
+			"(AH) Juros  03/2026",
+			"0,0000,0000000,080,000,000,000,000,000000",
+			"(AH) Juros  03/2026",
+			"0,0000,0000000,920,000,000,000,000,000000",
+			"(AM) Multa  03/2026",
+			"0,0000,0000006,960,000,000,000,000,000000",
+		].join("\n");
+		expect(extractMultasJuros(text)).toBeCloseTo(8.61, 2);
+	});
+
+	it("extrai linha combinada simples com diacríticos (outras distribuidoras)", () => {
+		expect(extractMultasJuros("Multas, Juros e Correção Monetária 15,93")).toBeCloseTo(15.93, 2);
+	});
+
+	it("extrai linha combinada sem diacríticos", () => {
+		expect(extractMultasJuros("Multas, Juros e Correcao Monetaria 15,93")).toBeCloseTo(15.93, 2);
+	});
+
+	it("extrai 'Multas e Juros'", () => {
+		expect(extractMultasJuros("Multas e Juros 8,61")).toBeCloseTo(8.61, 2);
+	});
+
+	it("retorna undefined quando não há multas", () => {
+		expect(extractMultasJuros("Consumo kWh 350 COSIP 18,05")).toBeUndefined();
+	});
+
+	it("ignora (C0) COSIP — não soma como multa", () => {
+		const text = [
+			"(C0) COSIP Municipal",
+			"0,0000,00000018,050,000,000,000,000,000000",
+		].join("\n");
+		expect(extractMultasJuros(text)).toBeUndefined();
 	});
 });
