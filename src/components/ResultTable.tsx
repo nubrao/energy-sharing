@@ -119,8 +119,13 @@ export default function ResultTable({ result }: Props) {
 										<InfoTip text="Contribuição de Iluminação Pública. Cobrança municipal fixa, excluída do rateio; cada unidade paga a sua." />
 										{" "}{formatCurrency(u.cosip)}
 									</p>
-								)}
-							</div>
+								)}							{u.multasJuros > 0 && (
+									<p className="text-[10px] text-gray-400 mt-0.5">
+										+ Multas/Juros
+										<InfoTip text="Multas, juros e correção monetária. Excluídos do rateio; cada unidade paga os seus." />
+										{" "}{formatCurrency(u.multasJuros)}
+									</p>
+								)}							</div>
 							<div className="px-3 py-2.5">
 								<p className="text-[10px] text-gray-400 tracking-wide leading-tight">
 									C. Justo

@@ -8,8 +8,8 @@ import ResultTable from "@/components/ResultTable";
 import FormulaExplainer from "@/components/FormulaExplainer";
 
 const initialUnits: UnitInput[] = [
-	{ id: "geradora", name: "Geradora", consumoBruto: "", cosip: "", valorFatura: "" },
-	{ id: "2", name: "Unidade 1", consumoBruto: "", cosip: "", valorFatura: "" },
+	{ id: "geradora", name: "Geradora", consumoBruto: "", cosip: "", multasJuros: "", valorFatura: "" },
+	{ id: "2", name: "Unidade 1", consumoBruto: "", cosip: "", multasJuros: "", valorFatura: "" },
 ];
 
 function parseNum(raw: string) {
@@ -83,6 +83,7 @@ export default function Home() {
 					injecaoRede: injecaoRedeNum,
 					valorFatura: valorFaturaGNum,
 					cosip: parseNum(geradoraUnit.cosip) || 0,
+					multasJuros: parseNum(geradoraUnit.multasJuros) || 0,
 				},
 				unidadesReceptoras: units.slice(1).map((u, i) => {
 					const consumoBrutoNum = parseNum(u.consumoBruto);
@@ -93,6 +94,7 @@ export default function Home() {
 						nome: u.name.trim() || `Unidade ${u.id}`,
 						consumoBruto: consumoBrutoNum,
 						cosip: parseNum(u.cosip) || 0,
+						multasJuros: parseNum(u.multasJuros) || 0,
 						valorFatura: parseNum(u.valorFatura) || 0,
 					};
 				}),
@@ -140,6 +142,7 @@ export default function Home() {
 					consumoBruto: data.consumoKwh !== undefined ? String(data.consumoKwh) : u.consumoBruto,
 					valorFatura: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorFatura,
 					cosip: data.cosip !== undefined ? String(data.cosip) : u.cosip,
+					multasJuros: data.multasJuros !== undefined ? String(data.multasJuros) : u.multasJuros,
 				};
 			}));
 
@@ -169,6 +172,7 @@ export default function Home() {
 				consumoBruto: bill.consumoKwh !== undefined ? String(bill.consumoKwh) : u.consumoBruto,
 				valorFatura: bill.valorEnergia !== undefined ? String(bill.valorEnergia) : u.valorFatura,
 				cosip: bill.cosip !== undefined ? String(bill.cosip) : u.cosip,
+				multasJuros: bill.multasJuros !== undefined ? String(bill.multasJuros) : u.multasJuros,
 			};
 		}));
 		// Auto-fill tarifa from receptora bills (skip geradora unit — its valorEnergia is post-solar-offset)

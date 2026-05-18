@@ -89,6 +89,8 @@ export type ExtractUnit = {
 	custoBruto: number;
 	/** COSIP e taxas municipais da fatura em R$ (excluídos do rateio) */
 	cosip: number;
+	/** Multas, juros e correção monetária em R$ (excluídos do rateio) */
+	multasJuros: number;
 	/** Parcela da fatura que entra no rateio (exclui COSIP e multas) em R$ */
 	faturaLiquida: number;
 	/** Custo justo após divisão igualitária do benefício solar em R$ */

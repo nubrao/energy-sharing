@@ -8,6 +8,7 @@ export type UnitInput = {
 	name: string;
 	consumoBruto: string;
 	cosip: string;
+	multasJuros: string;
 	valorFatura: string;
 };
 
@@ -41,7 +42,7 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 		const receptoraCount = units.filter(u => u.id !== "geradora").length;
 		onChange([
 			...units,
-			{ id, name: `Unidade ${receptoraCount + 1}`, consumoBruto: "", cosip: "", valorFatura: "" },
+			{ id, name: `Unidade ${receptoraCount + 1}`, consumoBruto: "", cosip: "", multasJuros: "", valorFatura: "" },
 		]);
 	}
 
@@ -83,6 +84,7 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 							name: data.unidadeConsumidora ?? u.name,
 							consumoBruto: data.consumoKwh !== undefined ? String(data.consumoKwh) : u.consumoBruto,
 							cosip: data.cosip !== undefined ? String(data.cosip) : u.cosip,
+							multasJuros: data.multasJuros !== undefined ? String(data.multasJuros) : u.multasJuros,
 							valorFatura: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorFatura,
 						}
 						: u
@@ -222,7 +224,7 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 						{/* Fields panel */}
 						{showFields && isExpanded && (
 							<div className="px-3 pb-3 pt-2 border-t border-gray-100 space-y-2">
-								<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+								<div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
 									<div>
 										<label className="block text-xs text-gray-400 mb-1">Consumo bruto (kWh)</label>
 										<input
@@ -248,6 +250,18 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 										/>
 									</div>
 									<div>
+										<label className="block text-xs text-gray-400 mb-1">Multas / Juros (R$)</label>
+										<input
+											type="number"
+											value={unit.multasJuros}
+											onChange={(e) => updateUnit(unit.id, "multasJuros", e.target.value)}
+											placeholder="0,00"
+											min="0"
+											step="0.01"
+											className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+										/>
+									</div>
+									<div>
 										<div className="flex items-center justify-between mb-1">
 											<label className="text-xs text-gray-400">Valor fatura (R$)</label>
 										</div>
@@ -257,7 +271,7 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 													role="tooltip"
 													className="absolute bottom-full left-0 right-0 mb-1.5 bg-gray-800 text-white text-xs rounded-lg px-3 py-2 leading-relaxed shadow-lg z-10 pointer-events-none"
 												>
-													Valor total da fatura (TE+TUSD). Não inclua COSIP, juros ou multa.
+													Valor total da fatura conforme impresso na conta (inclui COSIP, juros e multa).
 													<span className="absolute top-full left-4 border-4 border-transparent border-t-gray-800" />
 												</div>
 											)}
