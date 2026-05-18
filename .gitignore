@@ -26,3 +26,6 @@ next-env.d.ts
 
 #Docs
 *.pdf
+
+# AI Squad memory
+# memories/
