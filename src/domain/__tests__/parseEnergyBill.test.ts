@@ -318,11 +318,32 @@ describe("parseEnergyBill", () => {
 		expect(result.energiaInjetada).toBe(590);
 	});
 
-	it("extrai energiaInjetada da linha de medição CELESC com colunas concatenadas", () => {
-		// pdf-parse às vezes remove espaços entre colunas numéricas
-		const text = "Energia injetada Único0,0009122,0001,0000000,000000590,000";
+	it("não captura colunas concatenadas da tabela histórica como energiaInjetada", () => {
+		// Fatura de maio/2026: pdf-parse colapsa 3 colunas → "648838\n590"
+		// O medidor concatenado deve ser usado como fonte primária (648), não a tabela histórica.
+		const text = [
+			"12345678Energia injetada",
+			"Único",
+			"1.4282.0761,000000,00648",
+			"Injeção no Período Atual",
+			"648838",
+			"590",
+		].join("\n");
 		const result = parseEnergyBill(text);
-		expect(result.energiaInjetada).toBe(590);
+		// Deve retornar 648 (do medidor), nunca 648838
+		expect(result.energiaInjetada).toBe(648);
+	});
+
+	it("extrai energiaInjetada da linha de medição CELESC com colunas concatenadas (abril)", () => {
+		// Formato real: "Energia injetada\nÚnico\n{anterior}{atual}1,000000,00{total}"
+		// Abril/2026: anterior=590, atual=1.428, total=838
+		const text = [
+			"12345678Energia injetada",
+			"Único",
+			"5901.4281,000000,00838",
+		].join("\n");
+		const result = parseEnergyBill(text);
+		expect(result.energiaInjetada).toBe(838);
 	});
 
 	it("não captura 'Energia Inj. TUSD' como energiaInjetada (é crédito parcial, não total)", () => {

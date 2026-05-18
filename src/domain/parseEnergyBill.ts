@@ -212,15 +212,17 @@ export function extractMultasJuros(text: string): number | undefined {
 }
 
 const ENERGIA_INJETADA_PATTERNS = [
-	// CELESC: tabela de rateio — fonte mais direta e confiável.
-	// "Injeção no Período Atual  590"
-	/inje[çc][aã]o\s+no\s+per[ií]odo\s+atual\s+([\d.,]+)/i,
-	// CELESC: linha de medição "Energia injetada Único [anterior] [atual] [fator] [perda] [consumo]"
-	// Versão precisa: casas decimais fixas (3 para leituras/consumo, 6 para fatores) permite
-	// lidar com colunas concatenadas no PDF sem espaços entre elas.
-	/energia\s+injetada\s+[uú]nico\s*\d+[,.]\d{3}\s*\d+[,.]\d{3}\s*\d+[,.]\d{6}\s*\d+[,.]\d{6}\s*(\d+[,.]\d{3})/i,
-	// Versão genérica (fallback) para formatos com espaços
+	// CELESC multiline concatenado (formato real do pdf-parse): "Energia injetada" em linha própria,
+	// seguido de "Único" em linha própria, depois linha numérica concatenada.
+	// Ex: "1.4282.0761,000000,00648" → greedy ancora em ",000000", depois ",00" captura 648.
+	// A âncora \n logo após "injetada" evita falso-positivo em formatos de linha única.
+	/energia\s+injetada\n\s*[uú]nico\s*\n[^\n]*,\d{2}(\d+)(?!\d)/i,
+	// CELESC linha única (tab/espaço separado): "Energia injetada  Único  0  590  1,00000  0,00  590"
+	// Também cobre o formato "Energia injetada  Único  0,000  590,000  1,000000  0,000000  590,000"
 	/energia\s+injetada\s+[uú]nico\s+[\d.,]+\s+[\d.,]+\s+[\d.,]+\s+[\d.,]+\s+([\d.,]+)/i,
+	// CELESC: tabela de rateio — "Injeção no Período Atual  648" (tabela de 1 ou 2 colunas)
+	// Requer valor isolado (não concatenado). Tabelas de 3 colunas podem não corresponder.
+	/inje[çc][aã]o\s+no\s+per[ií]odo\s+atual\s+(\d{1,5})(?!\d)/i,
 	// "Energia injetada  kWh  480"
 	/energia\s+injetada\s+kwh\s+([\d.,]+)/i,
 	/energia\s+injetada[^\n]{0,20}([\d.,]+)\s*kwh/i,
