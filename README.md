@@ -24,7 +24,7 @@ saldo[u] < 0 → u compra |saldo| kWh de quem tem saldo positivo × valorKwh
 - **Invariantes:** `Σ acertos = 0` e `Σ saldos ≈ saldo de créditos na distribuidora`.
 - **Período:** a geração do app deve ser somada do **dia seguinte à leitura anterior até o dia da leitura atual** (mesmos dias faturados).
 
-Exemplo real (nov/2026, Celesc): geração 1.297 kWh, cota 648,5 kWh por casa. A geradora usou 407,5 kWh (231 de autoconsumo + 176,5 de créditos) e a receptora 343 kWh. Nenhum acerto: cada casa paga a própria fatura, e os saldos ficam em +241 kWh e +305,5 kWh.
+Exemplo (duas unidades, 50/50): geração de 1.000 kWh, cota de 500 kWh por unidade. A geradora usou 400 kWh (250 de autoconsumo + 150 de créditos) e a receptora 300 kWh. Ninguém passou da cota, então não há acerto: cada unidade paga a própria fatura, e os saldos ficam em +100 kWh e +200 kWh.
 
 O modelo antigo ("Lucro do Sol", divisão igual da economia em R$) continua em `/api/calcular-solar`. Ele podia gerar custo justo negativo para a casa que consome menos e ignorava os créditos guardados.
 

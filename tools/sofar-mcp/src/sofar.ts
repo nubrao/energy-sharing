@@ -2,7 +2,7 @@
  * Mapas de registradores Modbus dos inversores Sofar.
  *
  *  - "g3":     linha G3 (KTLM-G3, KTLX-G3, HYD-G3) — protocolo "novo", blocos 0x04xx/0x05xx/0x06xx.
- *              É o caso do SOFAR 7.5KTLM-G3-BR.
+ *              Mapa conferido em um 7.5KTLM-G3-BR.
  *  - "legacy": linha antiga KTL/KTL-X (logger LSW-3), registradores 0x0000–0x0027.
  *
  * Os endereços seguem as definições públicas usadas pela comunidade
