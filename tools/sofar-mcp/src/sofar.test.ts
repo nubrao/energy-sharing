@@ -125,8 +125,8 @@ describe("Leitura Sofar G3 via simulador", () => {
 		expect(l.geracaoHojeKwh).toBe(43.12);
 	});
 
-	it("strings FV com registradores reais do inversor (fim de tarde, 29/11/2026)", async () => {
-		// Dump cru de 0x0580–0x058F lido do 7.5KTLM-G3-BR. Com o mapa antigo (0x0586)
+	it("strings FV com dump real de um KTLM-G3 (fim de tarde)", async () => {
+		// Dump cru de 0x0580–0x058F lido de um 7.5KTLM-G3-BR. Com o mapa antigo (0x0586)
 		// saía PV1 = 0 V / 30,63 A; o bloco certo começa em 0x0584.
 		const port = await simularLogger({
 			0x0583: 1023,
