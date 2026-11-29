@@ -109,8 +109,8 @@ describe("Leitura Sofar G3 via simulador", () => {
 				0x0404: 2,
 				0x0484: 6000, // 60,00 Hz
 				0x0485: 512, // 5,12 kW
-				0x0586: 3805, 0x0587: 712, 0x0588: 271, // PV1 380,5 V · 7,12 A · 2,71 kW
-				0x0589: 3790, 0x058a: 640, 0x058b: 243,
+				0x0584: 3805, 0x0585: 712, 0x0586: 271, // PV1 380,5 V · 7,12 A · 2,71 kW
+				0x0587: 3790, 0x0588: 640, 0x0589: 243, // PV2 379,0 V · 6,40 A · 2,43 kW
 				0x0684: 0, 0x0685: 4312, // hoje 43,12 kWh
 			},
 			{ heartbeatAntes: true }
@@ -121,7 +121,22 @@ describe("Leitura Sofar G3 via simulador", () => {
 		expect(l.frequenciaHz).toBe(60);
 		expect(l.potenciaAtivaW).toBe(5120);
 		expect(l.pv[0]).toEqual({ tensaoV: 380.5, correnteA: 7.12, potenciaW: 2710 });
+		expect(l.pv[1]).toEqual({ tensaoV: 379, correnteA: 6.4, potenciaW: 2430 });
 		expect(l.geracaoHojeKwh).toBe(43.12);
+	});
+
+	it("strings FV com registradores reais do inversor (fim de tarde, 29/11/2026)", async () => {
+		// Dump cru de 0x0580–0x058F lido do 7.5KTLM-G3-BR. Com o mapa antigo (0x0586)
+		// saía PV1 = 0 V / 30,63 A; o bloco certo começa em 0x0584.
+		const port = await simularLogger({
+			0x0583: 1023,
+			0x0584: 3063, 0x0585: 2, 0x0586: 0,
+			0x0587: 2808, 0x0588: 4, 0x0589: 1,
+		});
+		const client = new SolarmanV5Client({ host: "127.0.0.1", port, loggerSerial: SERIAL, timeoutMs: 2000 });
+		const l = await lerSofar(client, "g3");
+		expect(l.pv[0]).toEqual({ tensaoV: 306.3, correnteA: 0.02, potenciaW: 0 });
+		expect(l.pv[1]).toEqual({ tensaoV: 280.8, correnteA: 0.04, potenciaW: 10 });
 	});
 
 	it("contador total u32 (palavra alta primeiro, ×0,1 kWh)", async () => {
