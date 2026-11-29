@@ -69,8 +69,7 @@ export async function lerSofar(client: SolarmanV5Client, perfil: Perfil): Promis
 	// G3: três blocos curtos (o logger aceita bem leituras de até ~0x40 registradores)
 	const estado = await client.readHolding(0x0404, 1);
 	const rede = await client.readHolding(0x0484, 2); // 0x0484 frequência, 0x0485 potência ativa total
-	// PV1 V/A/kW em 0x0584–0x0586, PV2 em 0x0587–0x0589 (conferido no 7.5KTLM-G3-BR real)
-	const pv = await client.readHolding(0x0584, 6);
+	const pv = await client.readHolding(0x0584, 6); // PV1 V/A/kW (0x0584–0x0586), PV2 (0x0587–0x0589)
 	const energia = await client.readHolding(0x0684, 4); // hoje (u32 ×0,01) · total (u32 ×0,1)
 	return {
 		perfil,
