@@ -8,11 +8,22 @@ Ele nasce em branco (ou com este boilerplate essencial) em novos templates e **d
 
 ## 1. Glossário de Domínio e Terminologia
 
-- ...
+- **Geradora / Receptora**: UC com o sistema solar / UC que recebe o excedente (autoconsumo remoto, mesmo titular).
+- **Autoconsumo**: geração − injeção; energia usada na geradora sem passar pelo medidor.
+- **Créditos compensados**: kWh abatidos na fatura (Celesc: linhas `(12) EI mUC` = própria UC, `EI oUC` = outra UC).
+- **Cota**: parte da geração do ciclo que cabe a cada unidade (padrão: partes iguais).
+- **Saldo (kWh)**: banco de energia de cada unidade; Σ saldos ≈ "Saldo de créditos atualizados" da distribuidora.
+- **valorKwh**: quanto 1 kWh de crédito abate (TE + TUSD compensada). Menor que a tarifa cheia por causa do Fio B (Lei 14.300).
 
 ## 2. Regras de Negócio Core (O que a aplicação restringe logica ou operacionalmente)
 
-- ...
+- O rateio é feito em **kWh**, não em R$: cada unidade tem direito à sua cota da geração do ciclo.
+- Uso solar da geradora = autoconsumo + créditos compensados na própria UC; da receptora = créditos compensados.
+- Sobra de cota vira saldo da unidade (créditos valem 60 meses). Saldo negativo compra kWh de quem tem saldo positivo, pelo valorKwh.
+- Fora o acerto, cada unidade paga a própria fatura (custo de disponibilidade, Fio B, impostos, COSIP, multas).
+- Período da geração do inversor: do dia seguinte à leitura anterior até o dia da leitura atual (sem sobrepor ciclos).
+- Geração < injeção é erro bloqueante (período do app diferente do da fatura).
+- Regras Celesc verificadas em nov/2026: monofásico tem custo de disponibilidade de 30 kWh, e o Fio B não compensado conta para esse mínimo. ICMS SC é de 12% até 150 kWh e 17% acima. TE compensada é isenta de ICMS, PIS e COFINS.
 
 ## 3. Direitos de Acesso e Entidades Funcionais (Regras de Permissão de Usuário)
 

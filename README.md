@@ -6,21 +6,33 @@ Calculadora de rateio justo de energia elétrica entre unidades consumidoras com
 
 Em sistemas de geração solar compartilhada (GD), várias unidades consumidoras compartilham a energia produzida por uma única usina. Cada uma paga sua própria fatura à distribuidora, mas o benefício solar muitas vezes é distribuído de forma desigual. Este sistema calcula o **acerto financeiro** entre as unidades, dividindo o benefício da geração em partes iguais.
 
-### Modelo de rateio — Lucro do Sol (igualitário)
+### Modelo de rateio — Cota de geração em kWh (50/50) com saldo por unidade
+
+A geração do ciclo é dividida em cotas iguais (ou em percentuais configurados). Cada casa gasta da sua cota a energia solar que **efetivamente usou**:
 
 ```
-autoconsumo       = geracaoApp − injecaoRede
-custoBruto[u]     = consumo[u] × precoKwh
-economiaTotal     = Σ custoBruto − Σ faturaLiquida
-beneficio         = economiaTotal ÷ nUnidades
-custoJusto[u]     = custoBruto[u] − beneficio
-transferencia[u]  = faturaLiquida[u] − custoJusto[u]
+autoconsumo  = geração (app do inversor) − injeção (medidor da geradora)
+uso[geradora]  = autoconsumo + créditos compensados na própria UC  ("EI mUC")
+uso[receptora] = créditos compensados na UC                         ("EI oUC")
+saldo[u]     = saldoAnterior[u] + cota[u] − uso[u]
+saldo[u] < 0 → u compra |saldo| kWh de quem tem saldo positivo × valorKwh
 ```
 
-**Invariante:** `Σ transferencia = 0` (resíduo de arredondamento corrigido na geradora)
+- **valorKwh** = TE + TUSD compensadas (linhas `(12)`/`(13) EI … G2`), ou seja, quanto 1 kWh de crédito abate na fatura. Desde a Lei 14.300, parte do Fio B não é compensada (60% em 2026, 75% em 2027, 90% em 2028).
+- O que sobra no mês vira crédito na distribuidora (60 meses) e continua sendo **da casa que não usou** (saldo em kWh).
+- Fora o acerto, **cada casa paga a própria fatura**: custo de disponibilidade, Fio B não compensado, impostos, COSIP e multas.
+- **Invariantes:** `Σ acertos = 0` e `Σ saldos ≈ saldo de créditos na distribuidora`.
+- **Período:** a geração do app deve ser somada do **dia seguinte à leitura anterior até o dia da leitura atual** (mesmos dias faturados).
 
--   Unidade com `transferencia > 0` → pagou **mais** que o justo → **recebe** da(s) outra(s)
--   Unidade com `transferencia < 0` → pagou **menos** que o justo → **paga** para a(s) outra(s)
+Exemplo real (nov/2026, Celesc): geração 1.297 kWh, cota 648,5 kWh por casa. A geradora usou 407,5 kWh (231 de autoconsumo + 176,5 de créditos) e a receptora 343 kWh. Nenhum acerto: cada casa paga a própria fatura, e os saldos ficam em +241 kWh e +305,5 kWh.
+
+O modelo antigo ("Lucro do Sol", divisão igual da economia em R$) continua em `/api/calcular-solar`. Ele podia gerar custo justo negativo para a casa que consome menos e ignorava os créditos guardados.
+
+---
+
+## Leitura do inversor (MCP)
+
+`tools/sofar-mcp` tem um servidor MCP que lê inversores Sofar pela rede local (logger Wi-Fi Solarman, porta 8899), sem depender da nuvem, e mantém o histórico diário de geração. Veja o [README](tools/sofar-mcp/README.md).
 
 ---
 
@@ -77,7 +89,10 @@ Campos extraídos:
 | `energiaGerada` | Produção total dos painéis (geração do inversor) |
 | `energiaInjetada` | Energia injetada na rede — prioriza linha "Injeção no Período Atual" |
 | `precoKwh` | Tarifa média (R$/kWh), inferida da fatura da geradora |
-| `cosip` | Contribuição de Iluminação Pública (cobrança municipal, excluída do rateio) |
+| `cosip` | Contribuição de Iluminação Pública (cobrança municipal, excluída do rateio). Códigos `(C0)` e `(GY)` |
+| `creditosCompensadosKwh` | kWh compensados com créditos de GD — linhas `(12) EI mUC/oUC … TE G2` |
+| `tarifaCreditoKwh` | Valor do kWh de crédito sem impostos: TE + TU das linhas `(12)`/`(13)` |
+| `leituraAnterior` / `leituraAtual` / `diasFaturados` | Ciclo de leitura, usado para orientar o período do app do inversor |
 | `tipoUnidade` | `"geradora"` ou `"receptora"` (detectado automaticamente) |
 | `unidadeConsumidora` | Número da UC extraído da fatura → preenchido no campo nome |
 | `documentoValido` | `true` se o PDF contém dados de energia (kWh/consumo) |
@@ -111,7 +126,10 @@ Campos extraídos:
 npm test
 ```
 
-133 testes unitários cobrindo:
+157 testes unitários (+ 8 em `tools/sofar-mcp`) cobrindo:
+
+-   Rateio por cota em kWh (`calcularRateioCota`): cotas, saldos, acertos, percentuais, conservação de energia
+-   Layout Celesc 2026 (códigos `0P`–`0T`, `(GY)` COSIP, injeção com separador de milhar, créditos `EI mUC/oUC`)
 
 -   Motor de rateio (`calculateEnergySharing`) — fórmulas, invariantes, arredondamento, validações, fallback
 -   Parser de faturas (`parseEnergyBill`) — formatos CEMIG/CELESC/genérico, tabela de rateio, tipoUnidade, UC

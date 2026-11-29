@@ -29,6 +29,22 @@ export type ParsedBill = {
 	confidence: number;
 	/** Número da unidade consumidora (UC) extraído da fatura */
 	unidadeConsumidora?: string;
+	/**
+	 * kWh compensados com créditos de geração distribuída no ciclo.
+	 * Celesc: quantidade das linhas "(12) EI mUC/oUC … TE G2".
+	 */
+	creditosCompensadosKwh?: number;
+	/**
+	 * Valor de 1 kWh de crédito compensado, sem impostos (R$/kWh):
+	 * preço unitário TE + TU das linhas "(12)"/"(13) EI … G2".
+	 */
+	tarifaCreditoKwh?: number;
+	/** Data da leitura anterior (dd/mm/aaaa) — início do ciclo */
+	leituraAnterior?: string;
+	/** Data da leitura atual (dd/mm/aaaa) — fim do ciclo */
+	leituraAtual?: string;
+	/** Dias faturados no ciclo */
+	diasFaturados?: number;
 };
 
 // ---------------------------------------------------------------------------
@@ -131,7 +147,8 @@ export function extractCosip(text: string): number | undefined {
 	// Estrutura fixa: qty=0,\d{3} (3 casas) + price=0,\d{6} (6 casas) + valor=\d+,\d{2}
 	// Ex: "0,0000,00000032,940,00..." → 0,000 | 0,000000 | 32,94
 	// \s* entre cada campo cobre tanto o formato concatenado quanto o separado por espaço
-	const RE_C0 = /\(C0\)\s+COSIP\b[^\d\n]*\n?\s*0,\d{3}\s*0,\d{6}\s*(\d+,\d{2})/i;
+	// O código da linha muda entre layouts: (C0) antigo, (GY) a partir de 2026.
+	const RE_C0 = /\(\w{2}\)\s+COSIP\b[^\d\n]*\n?\s*0,\d{3}\s*0,\d{6}\s*(\d+,\d{2})/i;
 	const m = RE_C0.exec(text);
 	if (m) {
 		const valor = parseBR(m[1]);
@@ -216,7 +233,8 @@ const ENERGIA_INJETADA_PATTERNS = [
 	// seguido de "Único" em linha própria, depois linha numérica concatenada.
 	// Ex: "1.4282.0761,000000,00648" → greedy ancora em ",000000", depois ",00" captura 648.
 	// A âncora \n logo após "injetada" evita falso-positivo em formatos de linha única.
-	/energia\s+injetada\n\s*[uú]nico\s*\n[^\n]*,\d{2}(\d+)(?!\d)/i,
+	// O valor final pode ter separador de milhar: "4.5295.5951,000000,001.066" → 1.066.
+	/energia\s+injetada[ \t]*\n\s*[uú]nico[ \t]*\n[^\n]*,\d{2}(\d{1,3}(?:\.\d{3})*)[ \t]*$/im,
 	// CELESC linha única (tab/espaço separado): "Energia injetada  Único  0  590  1,00000  0,00  590"
 	// Também cobre o formato "Energia injetada  Único  0,000  590,000  1,000000  0,000000  590,000"
 	/energia\s+injetada\s+[uú]nico\s+[\d.,]+\s+[\d.,]+\s+[\d.,]+\s+[\d.,]+\s+([\d.,]+)/i,
@@ -244,7 +262,8 @@ const ENERGIA_INJETADA_PATTERNS = [
  * Ex: "UNIDADE CONSUMIDORA\n 12345670" ou "Unidade Consumidora: 12345670"
  */
 function extractUnidadeConsumidora(text: string): string | undefined {
-	const m = text.match(/unidade\s+consumidora\s*[:\n]?\s*(\d{5,10})/i);
+	// Aceita "12345670" e o formato pontuado "1.234.567.011-89"
+	const m = text.match(/unidade\s+consumidora\s*[:\n]?\s*(\d[\d.]{3,16}(?:-\d{1,2})?)(?![\d.])/i);
 	return m?.[1];
 }
 
@@ -289,11 +308,89 @@ export function extractTariff(text: string): number | undefined {
 		if (!isNaN(unitPrice)) tusdValues.push(unitPrice);
 	}
 
-	if (teValues.length === 0 || tusdValues.length === 0) return undefined;
+	if (teValues.length === 0 || tusdValues.length === 0) {
+		// Layout Celesc 2026: linhas "(0P) Consumo TE", "(0Q) Con TE Is I/P/C", "(0T) Con TUSD Is P/C"…
+		// A última coluna de cada linha é a tarifa homologada sem impostos (6 casas decimais).
+		const RE_NEW = /\(\w{2}\)\s+(?:Consumo|Con)\s+(TE|TUSD)\b[^\n]*\n?\s*KWH[^\n]*?(\d,\d{6})[ \t]*$/gim;
+		let te: number | undefined;
+		let tusd: number | undefined;
+		while ((m = RE_NEW.exec(text)) !== null) {
+			const v = parseBR(m[2]);
+			if (isNaN(v)) continue;
+			if (m[1].toUpperCase() === "TE") te ??= v;
+			else tusd ??= v;
+		}
+		if (te === undefined || tusd === undefined) return undefined;
+		return Math.round((te + tusd) * 1e6) / 1e6;
+	}
 
 	const avgTE = teValues.reduce((s, v) => s + v, 0) / teValues.length;
 	const avgTUSD = tusdValues.reduce((s, v) => s + v, 0) / tusdValues.length;
 	return Math.round((avgTE + avgTUSD) * 1e6) / 1e6;
+}
+
+// ---------------------------------------------------------------------------
+// Créditos de GD compensados (Celesc, Lei 14.300)
+// ---------------------------------------------------------------------------
+
+/**
+ * Extrai os kWh compensados com créditos e o valor do kWh de crédito.
+ *
+ * Linhas Celesc (pdf-parse, colunas concatenadas):
+ *   "(12) EI mUC Me TE G2\nKWH176,4990,345710-61,01…"   ← energia da própria UC
+ *   "(13) EI oUC Me TU G2\nKWH343,0000,334366-114,68…"  ← energia de outra UC
+ * Quantidade: 3 casas decimais; preço unitário: 6 casas decimais.
+ * A quantidade é somada só nas linhas TE (TU repete a mesma quantidade).
+ */
+export function extractCreditosGD(text: string): { kwh?: number; tarifa?: number } {
+	const RE =
+		/\(\w{2}\)\s*EI\s+[a-z]?UC\b[^\n]*?\bT(E|U)\b[^\n]*\n?\s*KWH\s*(\d{1,3}(?:\.\d{3})*,\d{3})\s*(\d,\d{6})/gi;
+	let kwh = 0;
+	let found = false;
+	let precoTE: number | undefined;
+	let precoTU: number | undefined;
+	let m: RegExpExecArray | null;
+	while ((m = RE.exec(text)) !== null) {
+		const qtd = parseBR(m[2]);
+		const preco = parseBR(m[3]);
+		if (m[1].toUpperCase() === "E") {
+			if (!isNaN(qtd)) {
+				kwh += qtd;
+				found = true;
+			}
+			precoTE ??= preco;
+		} else {
+			precoTU ??= preco;
+		}
+	}
+	const tarifa =
+		precoTE !== undefined && precoTU !== undefined ? Math.round((precoTE + precoTU) * 1e6) / 1e6 : undefined;
+	return { kwh: found ? Math.round(kwh * 1000) / 1000 : undefined, tarifa };
+}
+
+/**
+ * Extrai o período de leitura: "15/10/202616/11/2026\n32" (pdf-parse) ou
+ * "15/10/2026   16/11/2026   32" (layout). Valida que os dias batem com as datas.
+ */
+export function extractPeriodoLeitura(
+	text: string
+): { leituraAnterior: string; leituraAtual: string; diasFaturados: number } | undefined {
+	const RE = /(\d{2})\/(\d{2})\/(\d{4})[ \t]*(\d{2})\/(\d{2})\/(\d{4})\s+(\d{1,2})\b/g;
+	let m: RegExpExecArray | null;
+	while ((m = RE.exec(text)) !== null) {
+		const ini = Date.UTC(+m[3], +m[2] - 1, +m[1]);
+		const fim = Date.UTC(+m[6], +m[5] - 1, +m[4]);
+		const dias = +m[7];
+		const diff = Math.round((fim - ini) / 86_400_000);
+		if (diff > 0 && Math.abs(diff - dias) <= 1) {
+			return {
+				leituraAnterior: `${m[1]}/${m[2]}/${m[3]}`,
+				leituraAtual: `${m[4]}/${m[5]}/${m[6]}`,
+				diasFaturados: dias,
+			};
+		}
+	}
+	return undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -335,6 +432,22 @@ function extractCelescConsumoTotal(text: string): number | undefined {
 			count++;
 		}
 	}
+	if (count > 0) return total;
+
+	// Prioridade 3: medidor com colunas concatenadas (pdf-parse), layout 2026:
+	//   "12345678Energia\nÚnico\n2.3012.4891,000000,00188"
+	// [anterior][atual][fator 1,00000][perda 0,00][consumo] — o consumo vem após o último ",dd"
+	// e pode ter separador de milhar. "Energia injetada" não casa (exige quebra logo após "Energia").
+	const reConcat =
+		/energia[ \t]*\n\s*[uú]nico[ \t]*\n[^\n]*,\d{2}(\d{1,3}(?:\.\d{3})*)[ \t]*$/gim;
+	while ((m = reConcat.exec(text)) !== null) {
+		const n = parseBR(m[1]);
+		if (!isNaN(n)) {
+			total += n;
+			count++;
+		}
+	}
+
 	return count > 0 ? total : undefined;
 }
 
@@ -368,6 +481,23 @@ export function parseEnergyBill(text: string): ParsedBill {
 	).length;
 	const confidence = found / 4;
 	const unidadeConsumidora = extractUnidadeConsumidora(normalized);
+	const creditos = extractCreditosGD(normalized);
+	const periodo = extractPeriodoLeitura(normalized);
 
-	return { consumoKwh, valorEnergia, energiaGerada, energiaInjetada, precoKwh, cosip, multasJuros, documentoValido, tipoUnidade, confidence, unidadeConsumidora };
+	return {
+		consumoKwh,
+		valorEnergia,
+		energiaGerada,
+		energiaInjetada,
+		precoKwh,
+		cosip,
+		multasJuros,
+		documentoValido,
+		tipoUnidade,
+		confidence,
+		unidadeConsumidora,
+		creditosCompensadosKwh: creditos.kwh,
+		tarifaCreditoKwh: creditos.tarifa,
+		...periodo,
+	};
 }

@@ -6,7 +6,10 @@ import type { ParsedBill } from "@/domain/parseEnergyBill";
 export type UnitInput = {
 	id: string;
 	name: string;
-	consumoBruto: string;
+	/** kWh compensados com créditos solares na fatura */
+	creditos: string;
+	/** Saldo da unidade no banco de kWh antes deste ciclo */
+	saldoAnterior: string;
 	cosip: string;
 	multasJuros: string;
 	valorFatura: string;
@@ -25,7 +28,7 @@ type Props = {
 
 /** Returns true when user has entered any field data for a unit */
 function hasManualData(unit: UnitInput) {
-	return unit.consumoBruto !== "" || unit.cosip !== "" || unit.valorFatura !== "";
+	return unit.creditos !== "" || unit.saldoAnterior !== "" || unit.cosip !== "" || unit.valorFatura !== "";
 }
 
 export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStatuses, pdfInputIdOverrides }: Props) {
@@ -42,7 +45,7 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 		const receptoraCount = units.filter(u => u.id !== "geradora").length;
 		onChange([
 			...units,
-			{ id, name: `Unidade ${receptoraCount + 1}`, consumoBruto: "", cosip: "", multasJuros: "", valorFatura: "" },
+			{ id, name: `Unidade ${receptoraCount + 1}`, creditos: "", saldoAnterior: "", cosip: "", multasJuros: "", valorFatura: "" },
 		]);
 	}
 
@@ -82,7 +85,7 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 						? {
 							...u,
 							name: data.unidadeConsumidora ?? u.name,
-							consumoBruto: data.consumoKwh !== undefined ? String(data.consumoKwh) : u.consumoBruto,
+							creditos: data.creditosCompensadosKwh !== undefined ? String(data.creditosCompensadosKwh) : u.creditos,
 							cosip: data.cosip !== undefined ? String(data.cosip) : u.cosip,
 							multasJuros: data.multasJuros !== undefined ? String(data.multasJuros) : u.multasJuros,
 							valorFatura: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorFatura,
@@ -224,16 +227,27 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 						{/* Fields panel */}
 						{showFields && isExpanded && (
 							<div className="px-3 pb-3 pt-2 border-t border-gray-100 space-y-2">
-								<div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+								<div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
 									<div>
-										<label className="block text-xs text-gray-400 mb-1">Consumo bruto (kWh)</label>
+										<label className="block text-xs text-gray-400 mb-1" title="Energia compensada com créditos solares na fatura (linha “EI … TE G2”)">Créditos usados (kWh)</label>
 										<input
 											type="number"
-											value={unit.consumoBruto}
-											onChange={(e) => updateUnit(unit.id, "consumoBruto", e.target.value)}
+											value={unit.creditos}
+											onChange={(e) => updateUnit(unit.id, "creditos", e.target.value)}
 											placeholder="0"
 											min="0"
-											step="0.1"
+											step="0.001"
+											className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+										/>
+									</div>
+									<div>
+										<label className="block text-xs text-gray-400 mb-1" title="Saldo de kWh desta casa no fim do ciclo anterior (pode ser negativo)">Saldo anterior (kWh)</label>
+										<input
+											type="number"
+											value={unit.saldoAnterior}
+											onChange={(e) => updateUnit(unit.id, "saldoAnterior", e.target.value)}
+											placeholder="0"
+											step="0.01"
 											className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 										/>
 									</div>
