@@ -509,3 +509,104 @@ describe("extractMultasJuros", () => {
 		expect(extractMultasJuros(text)).toBeUndefined();
 	});
 });
+
+// ---------------------------------------------------------------------------
+// Layout Celesc 2026 (Lei 14.300 / GD2) — texto do pdf-parse, dados anonimizados
+// ---------------------------------------------------------------------------
+
+const CELESC_2026_GERADORA = [
+	"RESIDENCIAL - RESIDENCIAL - B1 Residencial - MONOFÁSICO",
+	"1.111.111.011-11",
+	"15/10/202616/11/2026",
+	"32",
+	"16/12/2026",
+	"(0P) Consumo TE",
+	"KWH11,5010,3956294,550,024,5512,000,550,345710",
+	"(0Q) Con TE Is I/P/C",
+	"KWH158,0000,34571054,630,000,000,000,000,345710",
+	"(0S) Consumo TUSD",
+	"KWH11,5010,4738855,450,045,4512,000,650,414040",
+	"(0T) Con TUSD Is P/C",
+	"KWH138,4990,47047265,160,0065,1612,007,820,414040",
+	"(12) EI mUC Me TE G2",
+	"KWH176,4990,345710-61,010,000,000,000,000,345710",
+	"(13) EI mUC Me TU G2",
+	"KWH176,4990,334366-59,010,000,000,000,000,334366",
+	"SUBTOTAL35,98",
+	"(GY) COSIP Municipal",
+	"0,0000,00000010,940,000,000,000,000,000000",
+	"SUBTOTAL10,94",
+	"TOTAL",
+	"46,92",
+	"Lida",
+	"10000001Energia",
+	"Único",
+	"2.3012.4891,000000,00188",
+	"10000001Energia injetada",
+	"Único",
+	"4.5295.5951,000000,001.066",
+	"Unidade Consumidora",
+	"1.111.111.011-11",
+].join("\n");
+
+const CELESC_2026_RECEPTORA = [
+	"15/10/202616/11/2026",
+	"32",
+	"(0Q) Con TE Is I/P/C",
+	"KWH313,0000,345710108,210,000,000,000,000,345710",
+	"(0T) Con TUSD Is P/C",
+	"KWH193,0000,49886096,280,0096,2817,0016,370,414040",
+	"(12) EI oUC Me TE G2",
+	"KWH343,0000,345710-118,570,000,000,000,000,345710",
+	"(13) EI oUC Me TU G2",
+	"KWH343,0000,334366-114,680,000,000,000,000,334366",
+	"SUBTOTAL53,60",
+	"(GY) COSIP Municipal",
+	"0,0000,00000019,720,000,000,000,000,000000",
+	"TOTAL",
+	"73,32",
+	"20000002Energia",
+	"Único",
+	"5.4365.7791,000000,00343",
+	"Unidade Consumidora",
+	"222.222.011-22",
+].join("\n");
+
+describe("parseEnergyBill — layout Celesc 2026", () => {
+	it("geradora: injeção com separador de milhar, consumo do medidor concatenado, COSIP (GY)", () => {
+		const r = parseEnergyBill(CELESC_2026_GERADORA);
+		expect(r.energiaInjetada).toBe(1066);
+		expect(r.consumoKwh).toBe(188);
+		expect(r.cosip).toBe(10.94);
+		expect(r.valorEnergia).toBe(46.92);
+		expect(r.tipoUnidade).toBe("geradora");
+		expect(r.unidadeConsumidora).toBe("1.111.111.011-11");
+	});
+
+	it("geradora: créditos compensados na própria UC (mUC) e valor do kWh de crédito", () => {
+		const r = parseEnergyBill(CELESC_2026_GERADORA);
+		expect(r.creditosCompensadosKwh).toBe(176.499);
+		expect(r.tarifaCreditoKwh).toBe(0.680076);
+	});
+
+	it("tarifa sem impostos a partir dos códigos novos (0P–0T)", () => {
+		expect(extractTariff(CELESC_2026_GERADORA)).toBe(0.75975);
+	});
+
+	it("período de leitura e dias faturados", () => {
+		const r = parseEnergyBill(CELESC_2026_GERADORA);
+		expect(r.leituraAnterior).toBe("15/10/2026");
+		expect(r.leituraAtual).toBe("16/11/2026");
+		expect(r.diasFaturados).toBe(32);
+	});
+
+	it("receptora: créditos de outra UC (oUC), consumo e COSIP", () => {
+		const r = parseEnergyBill(CELESC_2026_RECEPTORA);
+		expect(r.tipoUnidade).toBe("receptora");
+		expect(r.creditosCompensadosKwh).toBe(343);
+		expect(r.consumoKwh).toBe(343);
+		expect(r.cosip).toBe(19.72);
+		expect(r.valorEnergia).toBe(73.32);
+		expect(r.unidadeConsumidora).toBe("222.222.011-22");
+	});
+});

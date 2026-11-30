@@ -1,118 +1,131 @@
 "use client";
 
-import { useState } from "react";
-import { calculateEnergySharing, type EnergySharingResult, EnergyDataSchema } from "@/lib/energy-engine";
+import { useEffect, useState } from "react";
+import { calcularRateioCota, type CotaKwhResultado } from "@/domain/cotaKwh";
 import UnitForm, { type UnitInput } from "@/components/UnitForm";
 import type { ParsedBill } from "@/domain/parseEnergyBill";
 import ResultTable from "@/components/ResultTable";
 import FormulaExplainer from "@/components/FormulaExplainer";
+import { formatNumber } from "@/lib/format";
 
 const initialUnits: UnitInput[] = [
-	{ id: "geradora", name: "Geradora", consumoBruto: "", cosip: "", multasJuros: "", valorFatura: "" },
-	{ id: "2", name: "Unidade 1", consumoBruto: "", cosip: "", multasJuros: "", valorFatura: "" },
+	{ id: "geradora", name: "Geradora", creditos: "", saldoAnterior: "", cosip: "", multasJuros: "", valorFatura: "" },
+	{ id: "2", name: "Unidade 1", creditos: "", saldoAnterior: "", cosip: "", multasJuros: "", valorFatura: "" },
 ];
+
+const SALDOS_KEY = "rateio-solar:saldos";
+
+type SaldosSalvos = {
+	/** Data da leitura que encerrou o ciclo (dd/mm/aaaa), quando conhecida */
+	fimCiclo?: string;
+	unidades: { nome: string; saldoKwh: number }[];
+};
 
 function parseNum(raw: string) {
 	return parseFloat(raw.replace(",", "."));
 }
 
+/** "15/10/2026" → "16/10/2026" */
+function diaSeguinte(data: string): string {
+	const [d, m, a] = data.split("/").map(Number);
+	const dt = new Date(Date.UTC(a, m - 1, d + 1));
+	return dt.toLocaleDateString("pt-BR", { timeZone: "UTC" });
+}
+
+function lerSaldosSalvos(): SaldosSalvos | null {
+	try {
+		const raw = localStorage.getItem(SALDOS_KEY);
+		return raw ? (JSON.parse(raw) as SaldosSalvos) : null;
+	} catch {
+		return null;
+	}
+}
+
 export default function Home() {
 	const [units, setUnits] = useState<UnitInput[]>(initialUnits);
-	const [result, setResult] = useState<EnergySharingResult | null>(null);
+	const [result, setResult] = useState<CotaKwhResultado | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const [showDetails, setShowDetails] = useState(false);
 	const [geradoraFieldsExpanded, setGeradoraFieldsExpanded] = useState(false);
-	// Geradora
+	// Geradora / ciclo
 	const [geracaoApp, setGeracaoApp] = useState("");
 	const [injecaoRede, setInjecaoRede] = useState("");
-	const [precoKwh, setPrecoKwh] = useState("");
+	const [valorKwh, setValorKwh] = useState("");
+	const [saldoDistribuidora, setSaldoDistribuidora] = useState("");
+	const [periodo, setPeriodo] = useState<{ ini: string; fim: string; dias?: number } | null>(null);
 	const [geradoraPdfStatus, setGeradoraPdfStatus] = useState<"idle" | "loading" | "done" | "warning" | "error">("idle");
 	const [pdfWarnings, setPdfWarnings] = useState<string[]>([]);
-	const [calcWarnings, setCalcWarnings] = useState<string[]>([]);
 	const [resetKey, setResetKey] = useState(0);
+	const [saldosSalvos, setSaldosSalvos] = useState<SaldosSalvos | null>(null);
+	const [saldosSalvosMsg, setSaldosSalvosMsg] = useState<string | null>(null);
+
+	useEffect(() => {
+		setSaldosSalvos(lerSaldosSalvos());
+	}, []);
 
 	const hasData =
 		result !== null ||
 		pdfWarnings.length > 0 ||
-		calcWarnings.length > 0 ||
 		geradoraPdfStatus !== "idle" ||
 		geracaoApp !== "" ||
 		injecaoRede !== "" ||
-		precoKwh !== "" ||
-		units.some((u) => u.consumoBruto !== "" || u.valorFatura !== "");
+		valorKwh !== "" ||
+		units.some((u) => u.creditos !== "" || u.valorFatura !== "");
 
 	function handleCalculate() {
 		setError(null);
-		setCalcWarnings([]);
-
+		setSaldosSalvosMsg(null);
 		try {
-			const geracaoAppNum = parseNum(geracaoApp);
-			if (isNaN(geracaoAppNum) || geracaoAppNum <= 0)
-				throw new Error("Informe a geração total do inversor (kWh)");
+			const geracaoNum = parseNum(geracaoApp);
+			if (isNaN(geracaoNum) || geracaoNum <= 0)
+				throw new Error("Informe a geração do inversor no período (kWh)");
+			const injecaoNum = parseNum(injecaoRede);
+			if (isNaN(injecaoNum) || injecaoNum < 0) throw new Error("Energia injetada inválida");
+			const valorKwhNum = parseNum(valorKwh);
+			if (isNaN(valorKwhNum) || valorKwhNum <= 0)
+				throw new Error("Informe o valor do kWh de crédito (R$/kWh)");
+			if (units.length < 2) throw new Error("Adicione pelo menos uma unidade receptora");
 
-			const precoKwhNum = parseNum(precoKwh);
-			if (isNaN(precoKwhNum) || precoKwhNum <= 0)
-				throw new Error("Informe a tarifa de energia (R$/kWh)");
+			const saldoDistNum = parseNum(saldoDistribuidora);
 
-			if (units.length < 2)
-				throw new Error("Adicione pelo menos uma unidade receptora");
-
-			const geradoraUnit = units[0];
-			const consumoRedeNum = parseNum(geradoraUnit.consumoBruto);
-			if (isNaN(consumoRedeNum) || consumoRedeNum < 0)
-				throw new Error("Consumo da rede da geradora inválido");
-
-			const injecaoRedeNum = parseNum(injecaoRede);
-			if (isNaN(injecaoRedeNum) || injecaoRedeNum < 0)
-				throw new Error("Energia injetada inválida");
-
-			const valorFaturaGNum = parseNum(geradoraUnit.valorFatura) || 0;
-
-			const today = new Date().toISOString();
-			const parsed = EnergyDataSchema.safeParse({
-				inicioCiclo: today,
-				fimCiclo: today,
-				inicioGeracao: today,
-				configuracaoRateio: "IGUALITARIO",
-				geracaoApp: geracaoAppNum,
-				precoKwh: precoKwhNum,
-				unidadeGeradora: {
-					id: geradoraUnit.id,
-					nome: geradoraUnit.name || "Geradora",
-					consumoRede: consumoRedeNum,
-					injecaoRede: injecaoRedeNum,
-					valorFatura: valorFaturaGNum,
-					cosip: parseNum(geradoraUnit.cosip) || 0,
-					multasJuros: parseNum(geradoraUnit.multasJuros) || 0,
-				},
-				unidadesReceptoras: units.slice(1).map((u, i) => {
-					const consumoBrutoNum = parseNum(u.consumoBruto);
-					if (isNaN(consumoBrutoNum) || consumoBrutoNum < 0)
-						throw new Error(`Consumo inválido em "${u.name || `Unidade ${i + 1}`}"`);
+			const r = calcularRateioCota({
+				geracaoKwh: geracaoNum,
+				injecaoKwh: injecaoNum,
+				valorKwh: valorKwhNum,
+				saldoDistribuidoraKwh: isNaN(saldoDistNum) ? undefined : saldoDistNum,
+				unidades: units.map((u, i) => {
+					const creditos = parseNum(u.creditos);
+					const nome = u.name.trim() || (i === 0 ? "Geradora" : `Unidade ${i}`);
+					if (isNaN(creditos) || creditos < 0)
+						throw new Error(`Informe os créditos usados (kWh) de "${nome}" — use 0 se não houver`);
 					return {
 						id: u.id,
-						nome: u.name.trim() || `Unidade ${u.id}`,
-						consumoBruto: consumoBrutoNum,
+						nome,
+						tipo: i === 0 ? ("GERADORA" as const) : ("RECEPTORA" as const),
+						creditosCompensadosKwh: creditos,
+						saldoAnteriorKwh: parseNum(u.saldoAnterior) || 0,
+						valorFatura: parseNum(u.valorFatura) || 0,
 						cosip: parseNum(u.cosip) || 0,
 						multasJuros: parseNum(u.multasJuros) || 0,
-						valorFatura: parseNum(u.valorFatura) || 0,
 					};
 				}),
 			});
-
-			if (!parsed.success) {
-				throw new Error(parsed.error.issues[0]?.message ?? "Dados inválidos");
-			}
-
-			const rateioResult = calculateEnergySharing(parsed.data);
-			setResult(rateioResult);
-			if (rateioResult.usedFallback) {
-				setCalcWarnings(["Autoconsumo estimado por fallback (15% da injeção) — verifique dessincronismo entre o app do inversor e a fatura."]);
-			}
+			setResult(r);
 		} catch (e) {
 			setResult(null);
-			setError(e instanceof Error ? e.message : "Erro no cálculo");
+			const msg =
+				e && typeof e === "object" && "issues" in e
+					? ((e as { issues: { message: string }[] }).issues[0]?.message ?? "Dados inválidos")
+					: e instanceof Error
+						? e.message
+						: "Erro no cálculo";
+			setError(msg);
 		}
+	}
+
+	function aplicarPdfGeral(data: ParsedBill) {
+		if (data.tarifaCreditoKwh !== undefined && valorKwh === "") setValorKwh(String(data.tarifaCreditoKwh));
+		if (data.leituraAnterior && data.leituraAtual)
+			setPeriodo({ ini: data.leituraAnterior, fim: data.leituraAtual, dias: data.diasFaturados });
 	}
 
 	async function handleGeradoraPdf(file: File) {
@@ -133,20 +146,21 @@ export default function Home() {
 			}
 			if (data.energiaInjetada !== undefined) setInjecaoRede(String(data.energiaInjetada));
 			if (data.energiaGerada !== undefined) setGeracaoApp(String(data.energiaGerada));
-			else if (data.energiaInjetada !== undefined) setGeracaoApp(String(data.energiaInjetada));
-			setUnits(prev => prev.map((u, i) => {
-				if (i !== 0) return u;
-				return {
-					...u,
-					name: data.unidadeConsumidora ?? u.name,
-					consumoBruto: data.consumoKwh !== undefined ? String(data.consumoKwh) : u.consumoBruto,
-					valorFatura: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorFatura,
-					cosip: data.cosip !== undefined ? String(data.cosip) : u.cosip,
-					multasJuros: data.multasJuros !== undefined ? String(data.multasJuros) : u.multasJuros,
-				};
-			}));
-
-			if (data.precoKwh !== undefined && precoKwh === "") setPrecoKwh(String(data.precoKwh));
+			setUnits((prev) =>
+				prev.map((u, i) =>
+					i !== 0
+						? u
+						: {
+							...u,
+							name: data.unidadeConsumidora ?? u.name,
+							creditos: data.creditosCompensadosKwh !== undefined ? String(data.creditosCompensadosKwh) : u.creditos,
+							valorFatura: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorFatura,
+							cosip: data.cosip !== undefined ? String(data.cosip) : u.cosip,
+							multasJuros: data.multasJuros !== undefined ? String(data.multasJuros) : u.multasJuros,
+						}
+				)
+			);
+			aplicarPdfGeral(data);
 
 			if (data.tipoUnidade === "receptora") {
 				setPdfWarnings((prev) => [
@@ -154,9 +168,7 @@ export default function Home() {
 					"A fatura da Unidade Geradora não indica produção de energia. Verifique se enviou a fatura correta.",
 				]);
 			}
-
 			setGeradoraPdfStatus(data.confidence < 0.5 ? "warning" : "done");
-			// Auto-expand geradora fields after PDF is loaded
 			setGeradoraFieldsExpanded(true);
 		} catch {
 			setGeradoraPdfStatus("error");
@@ -164,30 +176,40 @@ export default function Home() {
 	}
 
 	function handlePdfParsed(unitId: string, bill: ParsedBill) {
-		setUnits(prev => prev.map(u => {
-			if (u.id !== unitId) return u;
-			return {
-				...u,
-				name: bill.unidadeConsumidora ?? u.name,
-				consumoBruto: bill.consumoKwh !== undefined ? String(bill.consumoKwh) : u.consumoBruto,
-				valorFatura: bill.valorEnergia !== undefined ? String(bill.valorEnergia) : u.valorFatura,
-				cosip: bill.cosip !== undefined ? String(bill.cosip) : u.cosip,
-				multasJuros: bill.multasJuros !== undefined ? String(bill.multasJuros) : u.multasJuros,
-			};
-		}));
-		// Auto-fill tarifa from receptora bills (skip geradora unit — its valorEnergia is post-solar-offset)
-		if (unitId !== "geradora" && bill.tipoUnidade === "receptora" && precoKwh === "") {
-			if (bill.precoKwh !== undefined) {
-				setPrecoKwh(String(bill.precoKwh));
-			}
-		}
+		aplicarPdfGeral(bill);
+		const unitName = units.find((u) => u.id === unitId)?.name || `Unidade ${unitId}`;
 		if (bill.tipoUnidade === "geradora" && unitId !== "geradora") {
-			const unitName = units.find(u => u.id === unitId)?.name || `Unidade ${unitId}`;
 			const msg = `A fatura de "${unitName}" indica geração de energia própria. Se esta é a unidade geradora, carregue sua fatura na seção acima.`;
-			setPdfWarnings(prev => [...prev.filter(w => !w.includes(`"${unitName}"`)), msg]);
-		} else if (bill.tipoUnidade !== "geradora") {
-			setPdfWarnings(prev => prev.filter(w => !w.includes(`"${units.find(u => u.id === unitId)?.name || `Unidade ${unitId}`}"`)));
+			setPdfWarnings((prev) => [...prev.filter((w) => !w.includes(`"${unitName}"`)), msg]);
+		} else {
+			setPdfWarnings((prev) => prev.filter((w) => !w.includes(`"${unitName}"`)));
 		}
+	}
+
+	function salvarSaldos() {
+		if (!result) return;
+		const dados: SaldosSalvos = {
+			fimCiclo: periodo?.fim,
+			unidades: result.unidades.map((u) => ({ nome: u.nome, saldoKwh: u.saldoFinalKwh })),
+		};
+		try {
+			localStorage.setItem(SALDOS_KEY, JSON.stringify(dados));
+			setSaldosSalvos(dados);
+			setSaldosSalvosMsg("Saldos salvos neste navegador. No próximo mês, clique em “Aplicar” para preenchê-los.");
+		} catch {
+			setSaldosSalvosMsg("Não foi possível salvar neste navegador — anote os saldos finais.");
+		}
+	}
+
+	function aplicarSaldosSalvos() {
+		if (!saldosSalvos) return;
+		setUnits((prev) =>
+			prev.map((u, i) => {
+				const porNome = saldosSalvos.unidades.find((s) => s.nome === u.name.trim());
+				const s = porNome ?? saldosSalvos.unidades[i];
+				return s ? { ...u, saldoAnterior: String(s.saldoKwh) } : u;
+			})
+		);
 	}
 
 	function handleReset() {
@@ -196,36 +218,36 @@ export default function Home() {
 		setError(null);
 		setGeracaoApp("");
 		setInjecaoRede("");
-		setPrecoKwh("");
+		setValorKwh("");
+		setSaldoDistribuidora("");
+		setPeriodo(null);
 		setGeradoraPdfStatus("idle");
 		setPdfWarnings([]);
-		setCalcWarnings([]);
+		setSaldosSalvosMsg(null);
 		setGeradoraFieldsExpanded(false);
-		setResetKey(k => k + 1);
+		setResetKey((k) => k + 1);
 	}
+
+	const inputGeradoraClass =
+		"w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent";
+	const allWarnings = [...pdfWarnings, ...(result?.warnings ?? [])];
 
 	return (
 		<main className="min-h-screen bg-gray-50 py-10 px-4">
 			<div className="max-w-3xl mx-auto space-y-6">
-				{/* Header */}
 				<header className="text-center space-y-1 pb-2">
 					<div className="flex items-center justify-center gap-3">
 						<img src="/logo.svg" alt="Rateio Solar" className="w-10 h-10 rounded-xl" />
-						<h1 className="text-3xl font-bold text-gray-900 tracking-tight">
-							Rateio Solar
-						</h1>
+						<h1 className="text-3xl font-bold text-gray-900 tracking-tight">Rateio Solar</h1>
 					</div>
 					<p className="text-gray-500 text-sm">
-						Rateio justo de energia entre unidades consumidoras com geração
-						distribuída
+						Divisão justa, em kWh, da energia gerada entre unidades com geração distribuída
 					</p>
 				</header>
-				{/* Input section */}
+
 				<section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
 					<div className="flex items-center justify-between">
-						<h2 className="font-semibold text-gray-800">
-							Rateio por Cota de Geração
-						</h2>
+						<h2 className="font-semibold text-gray-800">Rateio por Cota de Geração (kWh)</h2>
 						{hasData && (
 							<button
 								onClick={handleReset}
@@ -236,6 +258,22 @@ export default function Home() {
 						)}
 					</div>
 
+					{saldosSalvos && (
+						<div className="flex items-center justify-between gap-3 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 text-xs text-blue-700">
+							<span>
+								Saldos salvos{saldosSalvos.fimCiclo ? ` (ciclo até ${saldosSalvos.fimCiclo})` : ""}:{" "}
+								{saldosSalvos.unidades.map((u) => `${u.nome} ${formatNumber(u.saldoKwh)} kWh`).join(" · ")}
+							</span>
+							<button
+								type="button"
+								onClick={aplicarSaldosSalvos}
+								className="shrink-0 font-medium underline underline-offset-2 hover:text-blue-900"
+							>
+								Aplicar
+							</button>
+						</div>
+					)}
+
 					<UnitForm
 						key={resetKey}
 						units={units}
@@ -245,11 +283,12 @@ export default function Home() {
 						pdfInputIdOverrides={{ geradora: "pdf-geradora" }}
 					/>
 
-					{/* Unidade Geradora */}
+					{/* Unidade Geradora / ciclo */}
 					<div className="border border-green-100 rounded-xl overflow-hidden">
-						{/* Header: label + PDF button + collapse toggle */}
 						<div className="flex items-center gap-2 px-3 py-2.5 bg-green-50">
-							<p className="flex-1 text-xs font-semibold text-green-700 uppercase tracking-wide">Informações da Unidade Geradora</p>
+							<p className="flex-1 text-xs font-semibold text-green-700 uppercase tracking-wide">
+								Geração e ciclo
+							</p>
 							<input
 								type="file"
 								accept="application/pdf"
@@ -279,96 +318,68 @@ export default function Home() {
 									✗ Erro — tentar novamente
 								</label>
 							)}
-
-							{/* Collapse toggle — only when fields are available */}
-							{(geradoraPdfStatus !== "idle" || geracaoApp !== "" || injecaoRede !== "" || precoKwh !== "") && (
-								<button
-									type="button"
-									onClick={() => setGeradoraFieldsExpanded(v => !v)}
-									className="shrink-0 h-10 w-8 flex items-center justify-center text-green-400 hover:text-green-700 transition-colors"
-									aria-label={geradoraFieldsExpanded ? "Ocultar campos" : "Ver campos"}
-								>
-									<span className="text-sm leading-none">{geradoraFieldsExpanded ? "▴" : "▾"}</span>
-								</button>
-							)}
+							<button
+								type="button"
+								onClick={() => setGeradoraFieldsExpanded((v) => !v)}
+								className="shrink-0 h-10 w-8 flex items-center justify-center text-green-400 hover:text-green-700 transition-colors"
+								aria-label={geradoraFieldsExpanded ? "Ocultar campos" : "Ver campos"}
+							>
+								<span className="text-sm leading-none">{geradoraFieldsExpanded ? "▴" : "▾"}</span>
+							</button>
 						</div>
 
-						{/* Fields — hidden until PDF loaded or manual expand */}
+						{periodo && (
+							<p className="px-3 py-2 text-xs text-green-800 bg-green-50/60 border-t border-green-100">
+								Leituras da fatura: {periodo.ini} → {periodo.fim}
+								{periodo.dias ? ` (${periodo.dias} dias)` : ""}. No app do inversor, some a geração de{" "}
+								<strong>{diaSeguinte(periodo.ini)}</strong> a <strong>{periodo.fim}</strong> — o dia da leitura
+								anterior pertence ao ciclo passado.
+							</p>
+						)}
+
 						{geradoraFieldsExpanded && (
 							<div className="px-3 pb-3 pt-2 border-t border-green-100">
-								<div className="grid sm:grid-cols-3 gap-3">
+								<div className="grid sm:grid-cols-2 gap-3">
 									<div>
 										<label className="block text-xs font-medium text-green-700 mb-1">
-											Geração total do inversor (kWh) <span className="text-red-400">*</span>
+											Geração do inversor no ciclo (kWh) <span className="text-red-400">*</span>
 										</label>
-										<input
-											type="number"
-											value={geracaoApp}
-											onChange={(e) => setGeracaoApp(e.target.value)}
-											placeholder="000"
-											min="0"
-											step="0.01"
-											className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
-										/>
-										<p className="text-xs text-green-600 mt-1">App do inversor — total gerado no período</p>
+										<input type="number" value={geracaoApp} onChange={(e) => setGeracaoApp(e.target.value)} placeholder="000" min="0" step="0.1" className={inputGeradoraClass} />
+										<p className="text-xs text-green-600 mt-1">App do inversor — mesmo período das leituras</p>
 									</div>
 									<div>
 										<label className="block text-xs font-medium text-green-700 mb-1">
 											Energia injetada na rede (kWh) <span className="text-red-400">*</span>
 										</label>
-										<input
-											type="number"
-											value={injecaoRede}
-											onChange={(e) => setInjecaoRede(e.target.value)}
-											placeholder="000"
-											min="0"
-											step="0.01"
-											className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
-										/>
-										<p className="text-xs text-green-600 mt-1">Fatura da geradora — injetado à distribuidora</p>
+										<input type="number" value={injecaoRede} onChange={(e) => setInjecaoRede(e.target.value)} placeholder="000" min="0" step="0.01" className={inputGeradoraClass} />
+										<p className="text-xs text-green-600 mt-1">Medidor “Energia injetada” da fatura da geradora</p>
 									</div>
 									<div>
 										<label className="block text-xs font-medium text-green-700 mb-1">
-											Tarifa média (R$/kWh) <span className="text-red-400">*</span>
+											Valor do kWh de crédito (R$/kWh) <span className="text-red-400">*</span>
 										</label>
-										<input
-											type="number"
-											value={precoKwh}
-											onChange={(e) => setPrecoKwh(e.target.value)}
-											placeholder="0,00000"
-											min="0"
-											step="0.001"
-											className="w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
-										/>
-										<p className="text-xs text-green-600 mt-1">TE + TUSD combinados por kWh</p>
+										<input type="number" value={valorKwh} onChange={(e) => setValorKwh(e.target.value)} placeholder="0,000000" min="0" step="0.000001" className={inputGeradoraClass} />
+										<p className="text-xs text-green-600 mt-1">TE + TUSD compensadas (linhas “EI … G2”). Usado só no acerto.</p>
+									</div>
+									<div>
+										<label className="block text-xs font-medium text-green-700 mb-1">
+											Saldo de créditos na distribuidora (kWh)
+										</label>
+										<input type="number" value={saldoDistribuidora} onChange={(e) => setSaldoDistribuidora(e.target.value)} placeholder="opcional" min="0" step="1" className={inputGeradoraClass} />
+										<p className="text-xs text-green-600 mt-1">“Saldo de créditos atualizados” — só para conferência</p>
 									</div>
 								</div>
-							</div>
-						)}
-
-						{/* Manual prompt — when still idle and no data entered */}
-						{geradoraPdfStatus === "idle" && geracaoApp === "" && injecaoRede === "" && precoKwh === "" && (
-							<div className="px-3 py-2 border-t border-green-100 flex items-center justify-between">
-								<button
-									type="button"
-									onClick={() => setGeradoraFieldsExpanded(true)}
-									className="text-xs text-blue-400 hover:text-blue-600 underline underline-offset-2 transition-colors shrink-0 ml-3"
-								>
-									Preencher manualmente
-								</button>
 							</div>
 						)}
 					</div>
 
 					{error && (
-						<p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
-							{error}
-						</p>
+						<p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{error}</p>
 					)}
 
-					{[...pdfWarnings, ...calcWarnings].length > 0 && (
+					{allWarnings.length > 0 && (
 						<div className="space-y-1.5">
-							{[...pdfWarnings, ...calcWarnings].map((w, i) => (
+							{allWarnings.map((w, i) => (
 								<p key={i} className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
 									⚠ {w}
 								</p>
@@ -378,67 +389,29 @@ export default function Home() {
 
 					<button
 						onClick={handleCalculate}
-						disabled={geradoraPdfStatus === "idle"}
-						className={`w-full font-semibold py-2.5 px-4 rounded-xl transition-colors ${geradoraPdfStatus === "idle"
-							? "bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200"
-							: "bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white"
-							}`}
+						className="w-full font-semibold py-2.5 px-4 rounded-xl transition-colors bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white"
 					>
-						{geradoraPdfStatus === "idle" ? "Envie a fatura da geradora para calcular" : "Calcular Rateio"}
+						Calcular Rateio
 					</button>
 				</section>
 
-				{/* Results section */}
 				{result && (
 					<section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
 						<h2 className="font-semibold text-gray-800">Resultado do Rateio</h2>
 						<ResultTable result={result} />
-
-						{/* Details toggle */}
-						<div className="border-t border-gray-50 pt-3">
+						<div className="border-t border-gray-100 pt-3 flex flex-wrap items-center gap-3">
 							<button
-								onClick={() => setShowDetails((v) => !v)}
-								className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1.5 transition-colors"
+								type="button"
+								onClick={salvarSaldos}
+								className="text-sm text-blue-600 hover:text-blue-800 font-medium border border-blue-200 hover:border-blue-400 rounded-lg px-3 py-1.5 transition-colors"
 							>
-								<span className="text-base leading-none">{showDetails ? "▾" : "▸"}</span>
-								{showDetails ? "Ocultar detalhes do cálculo" : "Ver detalhes do cálculo"}
+								Guardar saldos finais para o próximo mês
 							</button>
-
-							{showDetails && (
-								<div className="mt-3 space-y-2">
-									<div className="bg-gray-50 rounded-xl p-4 space-y-2 text-sm text-gray-500">
-										<div className="flex justify-between">
-											<span>Autoconsumo</span>
-											<span className="font-medium text-gray-700">{new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(result.autoconsumo)} kWh</span>
-										</div>
-										<div className="flex justify-between">
-											<span>Custo bruto total</span>
-											<span className="font-medium text-gray-700">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(result.consumoBrutoTotal)}</span>
-										</div>
-										<div className="flex justify-between">
-											<span>Economia total</span>
-											<span className="font-medium text-green-700">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(result.economiaTotal)}</span>
-										</div>
-										<div className="flex justify-between">
-											<span>Benefício por unidade</span>
-											<span className="font-medium text-gray-700">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(result.beneficioPorUnidade)}</span>
-										</div>
-									</div>
-									<div className="bg-gray-50 rounded-xl p-4 font-mono text-xs text-gray-400 space-y-1">
-										<p>autoconsumo = geracaoApp − injecaoRede</p>
-										<p>custoBruto[u] = consumo[u] × precoKwh</p>
-										<p>economiaTotal = consumoBrutoTotal − pagamentoRealTotal</p>
-										<p>beneficio = economiaTotal ÷ {result.extratoUnidades.length} unidades</p>
-										<p>custoJusto[u] = custoBruto[u] − beneficio</p>
-										<p>transferencia[u] = faturaLiquida[u] − custoJusto[u]</p>
-									</div>
-								</div>
-							)}
+							{saldosSalvosMsg && <span className="text-xs text-gray-500">{saldosSalvosMsg}</span>}
 						</div>
 					</section>
 				)}
 
-				{/* Formula explainer — always visible */}
 				<FormulaExplainer />
 			</div>
 		</main>
