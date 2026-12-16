@@ -21,7 +21,9 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 grant usage on schema private to authenticated;
-revoke all on function private.e_membro(uuid, public.papel_membro) from public;
+-- no Supabase, funções novas podem nascer liberadas para anon/authenticated: fecha tudo
+-- e libera só o que as regras de acesso precisam
+revoke all on all functions in schema private from public, anon, authenticated;
 grant execute on function private.e_membro(uuid, public.papel_membro) to authenticated;
 
 -- ─── privilégios: só usuários com login ──────────────────────────────────────

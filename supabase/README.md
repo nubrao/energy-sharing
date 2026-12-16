@@ -12,6 +12,15 @@ O saldo anterior de cada unidade não é digitado: `saldo_inicial_kwh(ciclo)` so
 saldo final do último ciclo fechado com os ajustes lançados desde então. Um ajuste com
 data D entra no primeiro ciclo cuja leitura anterior seja D ou depois.
 
+## Convenções e limites
+
+- Datas de leitura são `date` (dia local), sem hora nem fuso. O período de um ciclo é
+  (leitura anterior, leitura atual], como na fatura.
+- O ciclo do grupo segue as leituras da fatura da **geradora**. A fatura de uma receptora
+  com outro dia de leitura entra no ciclo que contém a leitura atual dela.
+- Fora do escopo por enquanto: postos tarifários (ponta / fora de ponta, tarifa branca) e
+  unidades do Grupo A. O rateio usa um valor único por kWh de crédito.
+
 ## Testes
 
 Num Postgres 17 descartável (Docker), sem precisar de projeto Supabase:
