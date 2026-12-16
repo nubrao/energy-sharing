@@ -30,12 +30,6 @@ O modelo antigo ("Lucro do Sol", divisão igual da economia em R$) continua em `
 
 ---
 
-## Leitura do inversor (MCP)
-
-`tools/sofar-mcp` tem um servidor MCP que lê inversores Sofar pela rede local (logger Wi-Fi Solarman, porta 8899), sem depender da nuvem, e mantém o histórico diário de geração. Veja o [README](tools/sofar-mcp/README.md).
-
----
-
 ## Tecnologias
 
 -   [Next.js 14](https://nextjs.org/) (App Router, TypeScript strict)
@@ -126,7 +120,7 @@ Campos extraídos:
 npm test
 ```
 
-157 testes unitários (+ 19 em `tools/sofar-mcp`) cobrindo:
+157 testes unitários cobrindo:
 
 -   Rateio por cota em kWh (`calcularRateioCota`): cotas, saldos, acertos, percentuais, conservação de energia
 -   Layout Celesc 2026 (códigos `0P`–`0T`, `(GY)` COSIP, injeção com separador de milhar, créditos `EI mUC/oUC`)
