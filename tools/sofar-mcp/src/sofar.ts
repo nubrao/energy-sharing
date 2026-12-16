@@ -11,6 +11,7 @@
  */
 
 import type { SolarmanV5Client } from "./solarmanv5.js";
+import { isoLocal } from "./historico.js";
 
 export type Perfil = "g3" | "legacy";
 
@@ -48,7 +49,7 @@ const ESTADOS_LEGACY: Record<number, string> = {
 };
 
 export async function lerSofar(client: SolarmanV5Client, perfil: Perfil): Promise<LeituraSofar> {
-	const lidoEm = new Date().toISOString();
+	const lidoEm = isoLocal(new Date());
 	if (perfil === "legacy") {
 		const regs = await client.readHolding(0x0000, 0x28);
 		return {

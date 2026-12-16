@@ -29,6 +29,17 @@ export function dataLocal(d: Date): string {
 	return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/** Data e hora ISO 8601 no fuso do computador, com o deslocamento (ex.: 2026-12-16T12:13:58-03:00). */
+export function isoLocal(d: Date): string {
+	const p = (n: number) => String(Math.trunc(Math.abs(n))).padStart(2, "0");
+	const off = -d.getTimezoneOffset();
+	const sinal = off >= 0 ? "+" : "-";
+	return (
+		`${dataLocal(d)}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}` +
+		`${sinal}${p(off / 60)}:${p(off % 60)}`
+	);
+}
+
 /** Aceita "dd/mm/aaaa" ou "aaaa-mm-dd" e devolve "aaaa-mm-dd". */
 export function normalizarData(s: string): string {
 	const br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s.trim());
@@ -62,7 +73,7 @@ export class HistoricoStore {
 			data,
 			geracaoKwh: Math.max(anterior?.geracaoKwh ?? 0, geracaoHojeKwh),
 			totalKwh: Math.max(anterior?.totalKwh ?? 0, totalKwh),
-			ultimaLeitura: quando.toISOString(),
+			ultimaLeitura: isoLocal(quando),
 		};
 		h.dias[data] = dia;
 		fs.mkdirSync(path.dirname(this.arquivo), { recursive: true });
