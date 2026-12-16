@@ -7,7 +7,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { criarCliente, criarHistorico, lerConfig } from "./config.js";
+import { criarHistorico, lerConfig } from "./config.js";
+import { comLogger } from "./conexao.js";
 import { lerSofar } from "./sofar.js";
 import { descobrirTcp, descobrirUdp } from "./descobrir.js";
 
@@ -43,15 +44,20 @@ server.registerTool(
 		description:
 			"Lê o inversor agora: estado, potência ativa, strings FV, geração de hoje e total (kWh). Também grava a leitura no histórico local.",
 		inputSchema: {
-			host: z.string().optional().describe("IP do logger (padrão: SOFAR_HOST)"),
+			host: z
+				.string()
+				.optional()
+				.describe("IP do logger (padrão: último IP encontrado ou SOFAR_HOST; se não responder, procura pelo número de série)"),
 			serial: z.string().optional().describe("Número de série do logger (padrão: SOFAR_LOGGER_SN)"),
 		},
 	},
 	async ({ host, serial }) => {
 		try {
-			const leitura = await lerSofar(criarCliente({ host, serial }), lerConfig().perfil);
+			const perfil = lerConfig().perfil;
+			const r = await comLogger((c) => lerSofar(c, perfil), { host, serial });
+			const leitura = r.resultado;
 			criarHistorico().registrar(leitura.geracaoHojeKwh, leitura.geracaoTotalKwh);
-			return json(leitura);
+			return json({ ...leitura, logger: { ip: r.host, redescoberto: r.redescoberto } });
 		} catch (e) {
 			return erro(e);
 		}
@@ -74,7 +80,7 @@ server.registerTool(
 		try {
 			const start = typeof inicio === "string" ? Number(inicio) : inicio;
 			if (!Number.isInteger(start) || start < 0 || start > 0xffff) throw new Error("Endereço inválido");
-			const regs = await criarCliente({ host, serial }).readHolding(start, quantidade);
+			const { resultado: regs } = await comLogger((c) => c.readHolding(start, quantidade), { host, serial });
 			return json(
 				regs.map((v, i) => ({ endereco: `0x${(start + i).toString(16).padStart(4, "0")}`, valor: v }))
 			);

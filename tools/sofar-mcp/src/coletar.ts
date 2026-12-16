@@ -5,11 +5,15 @@
  * À noite o inversor desliga e o logger não responde — isso não é erro.
  */
 
-import { criarCliente, criarHistorico, lerConfig } from "./config.js";
+import { criarHistorico, lerConfig } from "./config.js";
+import { comLogger } from "./conexao.js";
 import { lerSofar } from "./sofar.js";
 
 try {
-	const leitura = await lerSofar(criarCliente(), lerConfig().perfil);
+	const perfil = lerConfig().perfil;
+	const r = await comLogger((c) => lerSofar(c, perfil));
+	const leitura = r.resultado;
+	if (r.redescoberto) console.log(`Logger encontrado em novo IP: ${r.host}`);
 	const dia = criarHistorico().registrar(leitura.geracaoHojeKwh, leitura.geracaoTotalKwh);
 	console.log(
 		`${leitura.lidoEm} ${leitura.estado} ${leitura.potenciaAtivaW ?? "?"} W · hoje ${dia.geracaoKwh} kWh · total ${leitura.geracaoTotalKwh} kWh`

@@ -41,7 +41,7 @@ Anote o IP do logger. Dica: reserve esse IP no roteador (DHCP fixo) para ele nã
 
 | Variável | Padrão | Descrição |
 |---|---|---|
-| `SOFAR_HOST` | — | IP do logger na rede local |
+| `SOFAR_HOST` | — | IP inicial do logger. Opcional: se não responder, o logger é procurado na rede pelo número de série |
 | `SOFAR_LOGGER_SN` | — | número de série do logger (etiqueta `SN:`) |
 | `SOFAR_PORT` | `8899` | porta TCP do logger |
 | `SOFAR_SLAVE` | `1` | endereço Modbus do inversor |
@@ -49,6 +49,12 @@ Anote o IP do logger. Dica: reserve esse IP no roteador (DHCP fixo) para ele nã
 | `SOFAR_DADOS` | `~/.sofar-mcp/historico.json` | histórico diário local |
 
 Não versione o SN nem o IP: deixe-os só na configuração local.
+
+### Troca de IP (DHCP)
+
+Se o roteador der outro IP ao logger, as leituras continuam funcionando: quando o IP não responde, o MCP faz o broadcast de descoberta, acha o logger com o **mesmo número de série** e repete a leitura no IP novo. O último IP que funcionou fica em `logger.json`, na mesma pasta do histórico, e é o primeiro a ser tentado na próxima leitura. `ler_status` informa o IP usado em `logger.ip` (`redescoberto: true` quando veio da busca).
+
+A busca não roda quando o logger responde com erro Modbus (o logger certo foi achado). À noite, com o inversor desligado, nada é encontrado e o erro diz isso. Ainda assim, uma reserva de IP no roteador (DHCP fixo pelo MAC do logger) evita a busca a cada troca.
 
 ## Usar com o Claude Code / Claude Desktop
 
