@@ -51,6 +51,8 @@ export default function Home() {
 	const [injecaoRede, setInjecaoRede] = useState("");
 	const [valorKwh, setValorKwh] = useState("");
 	const [saldoDistribuidora, setSaldoDistribuidora] = useState("");
+	// Saldo de créditos lido de cada PDF (por unidade); o campo mostra a soma.
+	const [saldosPdf, setSaldosPdf] = useState<Record<string, number>>({});
 	const [periodo, setPeriodo] = useState<{ ini: string; fim: string; dias?: number } | null>(null);
 	const [geradoraPdfStatus, setGeradoraPdfStatus] = useState<"idle" | "loading" | "done" | "warning" | "error">("idle");
 	const [pdfWarnings, setPdfWarnings] = useState<string[]>([]);
@@ -122,7 +124,12 @@ export default function Home() {
 		}
 	}
 
-	function aplicarPdfGeral(data: ParsedBill) {
+	function aplicarPdfGeral(data: ParsedBill, origem: string) {
+		if (data.saldoCreditosKwh !== undefined) {
+			const novos = { ...saldosPdf, [origem]: data.saldoCreditosKwh };
+			setSaldosPdf(novos);
+			setSaldoDistribuidora(String(Object.values(novos).reduce((t, v) => t + v, 0)));
+		}
 		if (data.tarifaCreditoKwh !== undefined && valorKwh === "") setValorKwh(String(data.tarifaCreditoKwh));
 		if (data.leituraAnterior && data.leituraAtual)
 			setPeriodo({ ini: data.leituraAnterior, fim: data.leituraAtual, dias: data.diasFaturados });
@@ -160,7 +167,7 @@ export default function Home() {
 						}
 				)
 			);
-			aplicarPdfGeral(data);
+			aplicarPdfGeral(data, "geradora");
 
 			if (data.tipoUnidade === "receptora") {
 				setPdfWarnings((prev) => [
@@ -176,7 +183,7 @@ export default function Home() {
 	}
 
 	function handlePdfParsed(unitId: string, bill: ParsedBill) {
-		aplicarPdfGeral(bill);
+		aplicarPdfGeral(bill, unitId);
 		const unitName = units.find((u) => u.id === unitId)?.name || `Unidade ${unitId}`;
 		if (bill.tipoUnidade === "geradora" && unitId !== "geradora") {
 			const msg = `A fatura de "${unitName}" indica geração de energia própria. Se esta é a unidade geradora, carregue sua fatura na seção acima.`;
@@ -220,6 +227,7 @@ export default function Home() {
 		setInjecaoRede("");
 		setValorKwh("");
 		setSaldoDistribuidora("");
+		setSaldosPdf({});
 		setPeriodo(null);
 		setGeradoraPdfStatus("idle");
 		setPdfWarnings([]);
@@ -371,7 +379,7 @@ export default function Home() {
 											Saldo de créditos na distribuidora (kWh)
 										</label>
 										<input type="number" value={saldoDistribuidora} onChange={(e) => setSaldoDistribuidora(e.target.value)} placeholder="opcional" min="0" step="1" className={inputGeradoraClass} />
-										<p className="text-xs text-green-600 mt-1">“Saldo de créditos atualizados” — só para conferência</p>
+										<p className="text-xs text-green-600 mt-1">Soma do “Saldo de créditos atualizados” das faturas — só para conferência</p>
 									</div>
 								</div>
 							</div>

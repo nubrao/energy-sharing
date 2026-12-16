@@ -18,6 +18,8 @@ export default async function EntrarPage({
 	return (
 		<main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
 			<div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
+				{/* eslint-disable-next-line @next/next/no-img-element */}
+				<img src="/logo.svg" alt="Rateio Solar" className="mb-3 h-12 w-12 rounded-xl" />
 				<h1 className="text-xl font-bold text-gray-900">Entrar no Rateio Solar</h1>
 				<p className="mt-1 mb-5 text-sm text-gray-600">
 					Sem senha: mandamos um link de acesso para o seu e-mail. Na primeira vez, a conta é criada

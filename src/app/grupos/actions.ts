@@ -217,6 +217,8 @@ export async function salvarFatura(_: Estado, form: FormData): Promise<Estado> {
 				valor_fatura: numero(form, "valor_fatura", "O valor da fatura", { min: 0 }) ?? 0,
 				cosip: numero(form, "cosip", "A COSIP", { min: 0 }) ?? 0,
 				multas_juros: numero(form, "multas_juros", "Multas e juros", { min: 0 }) ?? 0,
+				credito_saldo_kwh: numero(form, "credito_saldo_kwh", "O saldo de créditos", { min: 0 }),
+				credito_anterior_kwh: numero(form, "credito_anterior_kwh", "O saldo anterior de créditos", { min: 0 }),
 				leitura_anterior: data(form, "leitura_anterior", "a leitura anterior"),
 				leitura_atual: data(form, "leitura_atual", "a leitura atual"),
 				confianca: confianca === null ? null : Math.min(confianca, 1),
@@ -241,7 +243,7 @@ export async function calcularCiclo(_: Estado, form: FormData): Promise<Estado> 
 			supabase.from("unidades").select("id, apelido, tipo, percentual_cota, ativa").eq("grupo_id", grupoId).order("tipo").order("apelido"),
 			supabase
 				.from("faturas")
-				.select("unidade_id, injecao_kwh, creditos_compensados_kwh, tarifa_credito_kwh, valor_fatura, cosip, multas_juros")
+				.select("unidade_id, injecao_kwh, creditos_compensados_kwh, tarifa_credito_kwh, valor_fatura, cosip, multas_juros, credito_saldo_kwh")
 				.eq("ciclo_id", cicloId),
 			supabase.rpc("saldo_inicial_kwh", { p_ciclo_id: cicloId }),
 		]);
