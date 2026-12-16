@@ -56,6 +56,7 @@ const fatura = (unidade_id: string, creditos: number, injecao: number | null = n
 	valor_fatura: 50,
 	cosip: 10,
 	multas_juros: 0,
+	credito_saldo_kwh: null as number | null,
 });
 
 describe("montarEntrada", () => {
@@ -87,6 +88,14 @@ describe("montarEntrada", () => {
 		const somaAcertos = g.resultados.reduce((s, x) => s + x.transferencia_liquida, 0);
 		expect(Math.abs(somaAcertos)).toBeLessThan(0.02);
 		expect(g.transferencias.every((t) => t.kwh > 0)).toBe(true);
+	});
+
+	it("saldo da distribuidora: valor do ciclo ou soma das faturas", () => {
+		const fs = [{ ...fatura("g", 100, 800), credito_saldo_kwh: 0 }, { ...fatura("r", 600), credito_saldo_kwh: 320 }];
+		const semValor = montarEntrada({ geracao_kwh: 1000, valor_kwh_credito: null, saldo_distribuidora_kwh: null }, unidades, fs, []);
+		expect(semValor.ok && semValor.entrada.saldoDistribuidoraKwh).toBe(320);
+		const comValor = montarEntrada({ geracao_kwh: 1000, valor_kwh_credito: null, saldo_distribuidora_kwh: 500 }, unidades, fs, []);
+		expect(comValor.ok && comValor.entrada.saldoDistribuidoraKwh).toBe(500);
 	});
 
 	it("percentual de cota vai para todas quando alguma tem", () => {

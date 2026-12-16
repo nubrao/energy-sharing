@@ -45,6 +45,8 @@ export default async function CicloPage({ params }: { params: Promise<{ grupoId:
 		res.length > 0 &&
 		(new Date(c.updated_at).getTime() > calculadoEm + 1000 ||
 			(faturas.data ?? []).some((f) => new Date(f.updated_at).getTime() > calculadoEm + 1000));
+	const saldosFaturas = (faturas.data ?? []).filter((f) => f.credito_saldo_kwh !== null);
+	const somaSaldos = saldosFaturas.reduce((t, f) => t + Number(f.credito_saldo_kwh), 0);
 	const tarifaGeradora = (faturas.data ?? []).find((f) => f.tarifa_credito_kwh !== null)?.tarifa_credito_kwh ?? null;
 
 	return (
@@ -99,7 +101,8 @@ export default async function CicloPage({ params }: { params: Promise<{ grupoId:
 							name="saldo_distribuidora_kwh"
 							inputMode="decimal"
 							defaultValue={campo(c.saldo_distribuidora_kwh)}
-							dica="Opcional, só para conferência."
+							placeholder={saldosFaturas.length ? `${campo(somaSaldos)} (das faturas)` : ""}
+							dica="Vazio = soma do saldo das faturas. Só para conferência."
 						/>
 					</fieldset>
 				</FormAcao>
@@ -133,6 +136,7 @@ export default async function CicloPage({ params }: { params: Promise<{ grupoId:
 								valor_fatura: campo(f?.valor_fatura),
 								cosip: campo(f?.cosip),
 								multas_juros: campo(f?.multas_juros),
+								credito_saldo_kwh: campo(f?.credito_saldo_kwh),
 								leitura_anterior: f?.leitura_anterior ?? "",
 								leitura_atual: f?.leitura_atual ?? "",
 							}}

@@ -9,7 +9,14 @@ type Ciclo = Pick<Tables<"ciclos">, "geracao_kwh" | "valor_kwh_credito" | "saldo
 type Unidade = Pick<Tables<"unidades">, "id" | "apelido" | "tipo" | "percentual_cota" | "ativa">;
 type Fatura = Pick<
 	Tables<"faturas">,
-	"unidade_id" | "injecao_kwh" | "creditos_compensados_kwh" | "tarifa_credito_kwh" | "valor_fatura" | "cosip" | "multas_juros"
+	| "unidade_id"
+	| "injecao_kwh"
+	| "creditos_compensados_kwh"
+	| "tarifa_credito_kwh"
+	| "valor_fatura"
+	| "cosip"
+	| "multas_juros"
+	| "credito_saldo_kwh"
 >;
 
 export type Montagem = { ok: true; entrada: CotaKwhInput } | { ok: false; faltando: string[] };
@@ -45,6 +52,11 @@ export function montarEntrada(
 
 	const saldoDe = new Map(saldos.map((s) => [s.unidade_id, Number(s.saldo_anterior_kwh)]));
 	const algumPct = ativas.some((u) => u.percentual_cota !== null);
+	// Sem valor digitado no ciclo, usa a soma do saldo de créditos lido nas faturas.
+	const saldosFaturas = faturas.filter((f) => f.credito_saldo_kwh !== null && f.credito_saldo_kwh !== undefined);
+	const saldoDistribuidora =
+		ciclo.saldo_distribuidora_kwh ??
+		(saldosFaturas.length ? saldosFaturas.reduce((t, f) => t + Number(f.credito_saldo_kwh), 0) : undefined);
 
 	return {
 		ok: true,
@@ -52,7 +64,7 @@ export function montarEntrada(
 			geracaoKwh: Number(ciclo.geracao_kwh),
 			injecaoKwh: Number(fGeradora!.injecao_kwh),
 			valorKwh: Number(valorKwh),
-			saldoDistribuidoraKwh: ciclo.saldo_distribuidora_kwh ?? undefined,
+			saldoDistribuidoraKwh: saldoDistribuidora ?? undefined,
 			unidades: ativas.map((u) => {
 				const f = faturaDe.get(u.id)!;
 				return {

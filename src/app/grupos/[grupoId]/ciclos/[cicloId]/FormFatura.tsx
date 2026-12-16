@@ -14,6 +14,7 @@ type Campos = {
 	valor_fatura: string;
 	cosip: string;
 	multas_juros: string;
+	credito_saldo_kwh: string;
 	leitura_anterior: string;
 	leitura_atual: string;
 };
@@ -37,6 +38,7 @@ const ROTULOS: [keyof Campos, string, boolean][] = [
 	["valor_fatura", "Valor da fatura (R$)", false],
 	["cosip", "COSIP / iluminação (R$)", false],
 	["multas_juros", "Multas e juros (R$)", false],
+	["credito_saldo_kwh", "Saldo de créditos na Celesc (kWh)", false],
 ];
 
 const txt = (n: number | undefined) => (n === undefined ? "" : String(n).replace(".", ","));
@@ -46,6 +48,7 @@ export default function FormFatura({ grupoId, cicloId, unidade, inicial, periodo
 	const [campos, setCampos] = useState<Campos>(inicial);
 	const [editado, setEditado] = useState(false);
 	const [confianca, setConfianca] = useState<number | null>(null);
+	const [creditoAnterior, setCreditoAnterior] = useState<number | null>(null);
 	const [avisosPdf, setAvisosPdf] = useState<string[]>([]);
 	const [lendo, setLendo] = useState(false);
 	const arquivo = useRef<HTMLInputElement>(null);
@@ -89,10 +92,12 @@ export default function FormFatura({ grupoId, cicloId, unidade, inicial, periodo
 				valor_fatura: txt(b.valorEnergia) || c.valor_fatura,
 				cosip: txt(b.cosip) || c.cosip,
 				multas_juros: txt(b.multasJuros) || c.multas_juros,
+				credito_saldo_kwh: txt(b.saldoCreditosKwh) || c.credito_saldo_kwh,
 				leitura_anterior: dataISO(b.leituraAnterior) ?? c.leitura_anterior,
 				leitura_atual: atual ?? c.leitura_atual,
 			}));
 			setConfianca(b.confidence);
+			setCreditoAnterior(b.saldoCreditosAnteriorKwh ?? null);
 			setEditado(false);
 			if (b.confidence < 1) avisos.push("Alguns campos não foram encontrados no PDF: confira antes de salvar.");
 			setAvisosPdf(avisos);
@@ -111,6 +116,7 @@ export default function FormFatura({ grupoId, cicloId, unidade, inicial, periodo
 			<input type="hidden" name="unidade_id" value={unidade.id} />
 			<input type="hidden" name="editado_manualmente" value={String(editado)} />
 			{confianca !== null && <input type="hidden" name="confianca" value={String(confianca)} />}
+			{creditoAnterior !== null && <input type="hidden" name="credito_anterior_kwh" value={String(creditoAnterior)} />}
 
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<h3 className="font-semibold text-gray-900">

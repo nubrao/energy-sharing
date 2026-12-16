@@ -39,6 +39,13 @@ export type ParsedBill = {
 	 * preço unitário TE + TU das linhas "(12)"/"(13) EI … G2".
 	 */
 	tarifaCreditoKwh?: number;
+	/**
+	 * Saldo de créditos de GD guardado na distribuidora para esta UC (kWh), no mês da fatura.
+	 * Celesc: linha "Saldo de créditos atualizado(s)" da tabela de histórico.
+	 */
+	saldoCreditosKwh?: number;
+	/** Saldo de créditos do mês anterior (kWh). Celesc: "Saldo de créditos Anterior". */
+	saldoCreditosAnteriorKwh?: number;
 	/** Data da leitura anterior (dd/mm/aaaa) — início do ciclo */
 	leituraAnterior?: string;
 	/** Data da leitura atual (dd/mm/aaaa) — fim do ciclo */
@@ -368,6 +375,56 @@ export function extractCreditosGD(text: string): { kwh?: number; tarifa?: number
 	return { kwh: found ? Math.round(kwh * 1000) / 1000 : undefined, tarifa };
 }
 
+/** Linha logo abaixo de um rótulo da tabela de histórico (só dígitos). */
+function linhaApos(text: string, rotulo: RegExp): string | undefined {
+	const m = new RegExp(rotulo.source + "[^\\n]*\\n\\s*(\\d+)", "i").exec(text);
+	return m?.[1];
+}
+
+/** Valores possíveis no começo de uma linha de dígitos grudados ("890466334" → 8, 89, 890…). */
+function prefixos(linha: string, max = 6): number[] {
+	if (/^0+$/.test(linha)) return [0];
+	const out: number[] = [];
+	for (let n = 1; n <= Math.min(max, linha.length); n++) {
+		const p = linha.slice(0, n);
+		if (p.length > 1 && p.startsWith("0")) break;
+		out.push(Number(p));
+	}
+	return out;
+}
+
+/**
+ * Saldo de créditos de GD da tabela de histórico da Celesc. O pdf-parse gruda os
+ * meses de cada linha ("Excedente de energia recebido\n890466334"), com o mês da
+ * fatura primeiro. Para não chutar onde termina o número, só aceita valores que
+ * fecham a conta: anterior + recebido − utilizados = atualizado.
+ */
+export function extractSaldoCreditos(
+	text: string,
+	creditosUtilizados?: number,
+): { saldoCreditosKwh?: number; saldoCreditosAnteriorKwh?: number } {
+	const lAtu = linhaApos(text, /saldo\s+de\s+cr[ée]ditos\s+atualizados?/);
+	const lAnt = linhaApos(text, /saldo\s+de\s+cr[ée]ditos\s+anterior/);
+	const lRec = linhaApos(text, /excedente\s+de\s+energia\s+recebido/);
+	const lUti = linhaApos(text, /cr[ée]ditos\s+utilizados/);
+	if (!lAtu || !lAnt || !lRec || !lUti) return {};
+
+	const usados =
+		creditosUtilizados !== undefined && prefixos(lUti).includes(Math.round(creditosUtilizados))
+			? [Math.round(creditosUtilizados)]
+			: prefixos(lUti);
+	let melhor: { atu: number; ant: number; digitos: number } | undefined;
+	for (const atu of prefixos(lAtu))
+		for (const ant of prefixos(lAnt))
+			for (const rec of prefixos(lRec))
+				for (const uti of usados) {
+					if (ant + rec - uti !== atu) continue;
+					const digitos = String(atu).length + String(ant).length + String(rec).length + String(uti).length;
+					if (!melhor || digitos > melhor.digitos) melhor = { atu, ant, digitos };
+				}
+	return melhor ? { saldoCreditosKwh: melhor.atu, saldoCreditosAnteriorKwh: melhor.ant } : {};
+}
+
 /**
  * Extrai o período de leitura: "15/10/202616/11/2026\n32" (pdf-parse) ou
  * "15/10/2026   16/11/2026   32" (layout). Valida que os dias batem com as datas.
@@ -483,6 +540,7 @@ export function parseEnergyBill(text: string): ParsedBill {
 	const unidadeConsumidora = extractUnidadeConsumidora(normalized);
 	const creditos = extractCreditosGD(normalized);
 	const periodo = extractPeriodoLeitura(normalized);
+	const saldo = extractSaldoCreditos(normalized, creditos.kwh);
 
 	return {
 		consumoKwh,
@@ -498,6 +556,7 @@ export function parseEnergyBill(text: string): ParsedBill {
 		unidadeConsumidora,
 		creditosCompensadosKwh: creditos.kwh,
 		tarifaCreditoKwh: creditos.tarifa,
+		...saldo,
 		...periodo,
 	};
 }
