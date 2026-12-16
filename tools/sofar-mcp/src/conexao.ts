@@ -17,6 +17,7 @@ import path from "node:path";
 import { ModbusError, SolarmanV5Client } from "./solarmanv5.js";
 import { descobrirUdp, type LoggerEncontrado } from "./descobrir.js";
 import { lerConfig } from "./config.js";
+import { isoLocal } from "./historico.js";
 
 export type OpcoesConexao = {
 	/** IP informado explicitamente (tem prioridade sobre cache e SOFAR_HOST) */
@@ -57,7 +58,7 @@ function gravarCache(arquivo: string | null, serial: string, host: string) {
 	if (!arquivo) return;
 	try {
 		fs.mkdirSync(path.dirname(arquivo), { recursive: true });
-		const c: Cache = { serial, host, atualizadoEm: new Date().toISOString() };
+		const c: Cache = { serial, host, atualizadoEm: isoLocal(new Date()) };
 		fs.writeFileSync(arquivo, JSON.stringify(c, null, 2));
 	} catch {
 		// cache é só otimização: falha ao gravar não impede a leitura

@@ -126,7 +126,7 @@ Campos extraídos:
 npm test
 ```
 
-157 testes unitários (+ 17 em `tools/sofar-mcp`) cobrindo:
+157 testes unitários (+ 19 em `tools/sofar-mcp`) cobrindo:
 
 -   Rateio por cota em kWh (`calcularRateioCota`): cotas, saldos, acertos, percentuais, conservação de energia
 -   Layout Celesc 2026 (códigos `0P`–`0T`, `(GY)` COSIP, injeção com separador de milhar, créditos `EI mUC/oUC`)
