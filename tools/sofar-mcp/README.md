@@ -4,7 +4,27 @@ Servidor MCP que lê o inversor **Sofar** direto pela rede local, sem nuvem (Sol
 
 O stick Wi-Fi da Sofar é um logger **Solarman**: ele aceita conexões TCP na porta **8899** e repassa comandos Modbus para o inversor (protocolo "Solarman V5"). O único "login" é o **número de série do logger** (etiqueta `SN:` no stick). A senha `PWD` da etiqueta é a do Wi-Fi de configuração do stick e **não** é usada aqui.
 
-> Testado com um simulador de logger. O mapa de registradores do perfil `g3` (KTLM-G3/KTLX-G3) segue as definições públicas da comunidade e ainda precisa ser conferido no inversor real. Use `ler_registradores` se algum valor vier estranho.
+> O mapa do perfil `g3` foi conferido em um KTLM-G3 real (tabela abaixo). Outros modelos podem variar: use `ler_registradores` se algum valor vier estranho. O perfil `legacy` só foi testado com simulador.
+
+### Mapa de registradores conferido (perfil `g3`)
+
+Leitura Modbus 0x03 (holding). Valores sem sinal, salvo indicação.
+
+| Registrador | Conteúdo | Escala |
+|---|---|---|
+| `0x0404` | estado (2 = gerando) | — |
+| `0x0484` | frequência da rede | ×0,01 Hz |
+| `0x0485` | potência ativa total (com sinal) | ×10 W |
+| `0x0584`–`0x0586` | PV1: tensão, corrente, potência | ×0,1 V · ×0,01 A · ×10 W |
+| `0x0587`–`0x0589` | PV2: tensão, corrente, potência | idem |
+| `0x0684`–`0x0685` | geração de hoje (u32, palavra alta primeiro) | ×0,01 kWh |
+| `0x0686`–`0x0687` | geração total (u32) | ×0,1 kWh |
+| `0x069E`–`0x069F` | cópia da geração total | ×0,1 kWh |
+
+- **Não há histórico diário no inversor**: só "hoje" (zera de madrugada) e o total acumulado. Por isso a coleta periódica (abaixo) é o que monta o histórico local.
+- Sem medidor de energia ligado ao inversor, os blocos de consumo e exportação (`0x0688`–`0x069C`) ficam zerados.
+- O app do fabricante/integrador mostra dias passados porque o logger também envia leituras para a nuvem Solarman, que guarda o histórico. Este MCP não depende dela.
+- Sem coleta diária, dá para obter a geração exata de um ciclo pela **diferença do contador total** lido no dia de cada leitura da distribuidora.
 
 ## Instalação (no computador da casa, na mesma rede do inversor)
 
