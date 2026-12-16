@@ -4,8 +4,7 @@ import path from "path";
 export default defineConfig({
 	test: {
 		environment: "node",
-		// tools/sofar-mcp tem a própria suíte (npm test dentro da pasta)
-		exclude: ["**/node_modules/**", "tools/**"],
+		exclude: ["**/node_modules/**"],
 	},
 	resolve: {
 		alias: {

@@ -29,7 +29,7 @@ Ele nasce em branco (ou com este boilerplate essencial) em novos templates e **d
 
 - O projeto é uma ferramenta para **qualquer pessoa** fazer o rateio entre unidades consumidoras. Nenhuma instalação específica é "o caso do projeto": duas unidades, divisão 50/50, Celesc e inversor Sofar são só uma configuração possível.
 - **Sem dados pessoais no repositório** (código, testes, README, commits, PRs): nomes, CPF, endereços, UC, número de medidor, números de faturas, IP ou número de série de logger. Testes e exemplos usam valores fictícios (ex.: UC `1.111.111.011-11`, medidor `12345678`).
-- **O app não se conecta a nenhum inversor fixo.** A geração vem de uma fonte configurada por cada usuário: digitação manual (app do fabricante), coletor local (`tools/sofar-mcp`) ou, no futuro, API da nuvem do fabricante. IP e SN reais ficam só na configuração local de quem usa, fora do git.
+- **O app não se conecta a nenhum inversor fixo.** A geração vem de uma fonte configurada por cada usuário: digitação manual (app do fabricante), coletor local de cada usuário ou, no futuro, API da nuvem do fabricante. IP e SN reais ficam só na configuração local de quem usa, fora do git.
 
 ## 3. Direitos de Acesso e Entidades Funcionais (Regras de Permissão de Usuário)
 

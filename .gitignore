@@ -29,7 +29,3 @@ next-env.d.ts
 
 # AI Squad memory
 # memories/
-# sofar-mcp
-tools/sofar-mcp/node_modules
-tools/sofar-mcp/dist
-tools/sofar-mcp/coletar.cmd
