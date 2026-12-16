@@ -250,5 +250,47 @@ select testes.igual((select count(*) from public.grupos), 0::bigint, 'criador qu
 select testes.entrar('00000000-0000-0000-0000-00000000000c');
 select testes.igual((select count(*) from public.grupos), 1::bigint, 'novo dono continua vendo');
 
+-- ─── 14. gravar_rateio: tudo ou nada, e só para editor/dono ──────────────────
+select testes.entrar('00000000-0000-0000-0000-00000000000c');
+with g as (insert into public.grupos (nome) values ('Grupo 3') returning id)
+insert into testes.ids select 'grupo3', id from g;
+with u as (insert into public.unidades (grupo_id, apelido, tipo)
+	select id, 'G', 'GERADORA'::public.tipo_unidade from testes.ids where nome = 'grupo3' returning id)
+insert into testes.ids select 'g3u1', id from u;
+with u as (insert into public.unidades (grupo_id, apelido, tipo)
+	select id, 'R', 'RECEPTORA'::public.tipo_unidade from testes.ids where nome = 'grupo3' returning id)
+insert into testes.ids select 'g3u2', id from u;
+with c as (insert into public.ciclos (grupo_id, leitura_anterior, leitura_atual, geracao_kwh)
+	select id, '2026-10-15', '2026-11-16', 1000 from testes.ids where nome = 'grupo3' returning id)
+insert into testes.ids select 'g3c1', id from c;
+select public.gravar_rateio((select id from testes.ids where nome = 'g3c1'),
+	jsonb_build_array(
+		jsonb_build_object('unidade_id', (select id from testes.ids where nome = 'g3u1'), 'percentual_cota', 50, 'cota_kwh', 500,
+			'autoconsumo_kwh', 200, 'creditos_compensados_kwh', 100, 'uso_solar_kwh', 300, 'saldo_anterior_kwh', 0,
+			'saldo_mes_kwh', 200, 'kwh_comprados', 0, 'kwh_vendidos', 100, 'saldo_final_kwh', 100, 'valor_fatura', 50,
+			'cosip', 0, 'multas_juros', 0, 'transferencia_liquida', 80, 'custo_final', -30, 'status', 'A_RECEBER'),
+		jsonb_build_object('unidade_id', (select id from testes.ids where nome = 'g3u2'), 'percentual_cota', 50, 'cota_kwh', 500,
+			'autoconsumo_kwh', 0, 'creditos_compensados_kwh', 600, 'uso_solar_kwh', 600, 'saldo_anterior_kwh', 0,
+			'saldo_mes_kwh', -100, 'kwh_comprados', 100, 'kwh_vendidos', 0, 'saldo_final_kwh', 0, 'valor_fatura', 40,
+			'cosip', 0, 'multas_juros', 0, 'transferencia_liquida', -80, 'custo_final', 120, 'status', 'A_PAGAR')),
+	jsonb_build_array(jsonb_build_object('de_unidade_id', (select id from testes.ids where nome = 'g3u2'),
+		'para_unidade_id', (select id from testes.ids where nome = 'g3u1'), 'kwh', 100, 'valor', 80)));
+select testes.igual((select count(*) from public.resultados where ciclo_id = (select id from testes.ids where nome = 'g3c1')), 2::bigint, 'gravou resultados');
+select testes.igual((select count(*) from public.transferencias where ciclo_id = (select id from testes.ids where nome = 'g3c1')), 1::bigint, 'gravou transferência');
+select testes.igual((select calculado_em is not null from public.ciclos where id = (select id from testes.ids where nome = 'g3c1')), true, 'marcou calculado');
+-- recálculo substitui (não duplica); erro no meio não deixa nada pela metade
+select testes.falha(format($q$select public.gravar_rateio(%L, '[{"unidade_id": "00000000-0000-0000-0000-000000000000"}]'::jsonb, '[]'::jsonb)$q$,
+	(select id from testes.ids where nome = 'g3c1')), 'violates');
+select testes.igual((select count(*) from public.resultados where ciclo_id = (select id from testes.ids where nome = 'g3c1')), 2::bigint, 'falha não apaga o anterior');
+-- outra conta não grava
+select testes.entrar('00000000-0000-0000-0000-00000000000b');
+select testes.falha(format($q$select public.gravar_rateio(%L, '[]'::jsonb, '[]'::jsonb)$q$,
+	(select id from testes.ids where nome = 'g3c1')), 'não encontrado');
+-- ciclo fechado não aceita regravar
+select testes.entrar('00000000-0000-0000-0000-00000000000c');
+update public.ciclos set status = 'fechado' where id = (select id from testes.ids where nome = 'g3c1');
+select testes.falha(format($q$select public.gravar_rateio(%L, '[]'::jsonb, '[]'::jsonb)$q$,
+	(select id from testes.ids where nome = 'g3c1')), 'Ciclo fechado');
+
 \echo 'TODOS OS TESTES DO PORTAL PASSARAM'
 rollback;

@@ -464,6 +464,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      gravar_rateio: {
+        Args: {
+          p_ciclo_id: string
+          p_resultados: Json
+          p_transferencias: Json
+        }
+        Returns: undefined
+      }
       saldo_inicial_kwh: {
         Args: { p_ciclo_id: string }
         Returns: {

@@ -32,10 +32,11 @@ O modelo antigo ("Lucro do Sol", divisão igual da economia em R$) continua em `
 
 ## Tecnologias
 
--   [Next.js 14](https://nextjs.org/) (App Router, TypeScript strict)
+-   [Next.js 16](https://nextjs.org/) (App Router, TypeScript strict)
 -   [Tailwind CSS](https://tailwindcss.com/)
 -   [pdf-parse v2](https://www.npmjs.com/package/pdf-parse) — extração de texto de PDFs
 -   [Zod](https://zod.dev/) — validação de esquemas
+-   [Supabase](https://supabase.com/) — login por link no e-mail e banco do portal (Postgres com RLS)
 -   [Vitest](https://vitest.dev/) — testes unitários
 
 ---
@@ -44,14 +45,37 @@ O modelo antigo ("Lucro do Sol", divisão igual da economia em R$) continua em `
 
 ```bash
 npm install
+cp .env.example .env.local   # preencha com a URL e a chave publishable do seu projeto Supabase
 npm run dev
 ```
 
-A aplicação ficará disponível em `http://localhost:3000`.
+A aplicação ficará disponível em `http://localhost:3000`. A calculadora da página inicial funciona sem
+Supabase; o portal (`/grupos`) precisa dele.
+
+Para montar o banco do portal, aplique as migrações de `supabase/migrations/` (veja `supabase/README.md`).
+No painel do Supabase, em **Authentication → URL Configuration**, cadastre o endereço do site e
+`http://localhost:3000/**` em *Redirect URLs*, senão o link de login não volta para o app.
 
 ---
 
-## Uso
+## Portal (com login)
+
+Quem entra com o e-mail (sem senha: chega um link) pode guardar o histórico:
+
+1.  **Grupo** — a casa com as placas (geradora) e as casas que recebem os créditos. Quem cria é o dono.
+2.  **Unidades** — apelido, UC (opcional) e cota da geração (vazio = partes iguais).
+3.  **Saldo inicial** — o saldo que cada casa já tinha antes de usar o portal. Depois disso o saldo passa sozinho
+    de um ciclo para o outro.
+4.  **Ciclo** — as datas de leitura da fatura da geradora e a geração do período. Em cada ciclo, uma fatura por
+    unidade: dá para preencher com o PDF (o arquivo é lido e descartado, só os números ficam guardados).
+5.  **Calcular** e **Fechar** — o cálculo é o mesmo da calculadora. Ciclo fechado não muda mais e vira o saldo
+    anterior do próximo; só o último ciclo fechado pode ser reaberto.
+
+O portal nunca se conecta a inversor nenhum: a geração é digitada (ou vem de arquivo, no futuro).
+
+---
+
+## Uso (calculadora sem conta)
 
 1.  **Fatura da Unidade Geradora** — carregue o PDF da fatura da unidade que possui o sistema solar. O app extrai automaticamente:
 
@@ -120,7 +144,7 @@ Campos extraídos:
 npm test
 ```
 
-157 testes unitários cobrindo:
+Testes unitários cobrindo:
 
 -   Rateio por cota em kWh (`calcularRateioCota`): cotas, saldos, acertos, percentuais, conservação de energia
 -   Layout Celesc 2026 (códigos `0P`–`0T`, `(GY)` COSIP, injeção com separador de milhar, créditos `EI mUC/oUC`)
@@ -128,6 +152,9 @@ npm test
 -   Motor de rateio (`calculateEnergySharing`) — fórmulas, invariantes, arredondamento, validações, fallback
 -   Parser de faturas (`parseEnergyBill`) — formatos CEMIG/CELESC/genérico, tabela de rateio, tipoUnidade, UC
 -   Helpers matemáticos (`rateioHelpers`) — arredondamento, status, direção de transferência
+-   Portal (`lib/portal`) — números no formato brasileiro, mensagens de erro do banco, montagem do rateio de um ciclo
+
+As regras do banco têm testes próprios em SQL (`supabase/tests/`, veja `supabase/README.md`).
 
 ---
 

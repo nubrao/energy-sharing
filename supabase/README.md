@@ -7,6 +7,7 @@ Migrações em `migrations/`, aplicadas em ordem:
 | `…_portal_tabelas.sql` | Tabelas: grupos, membros, unidades, ciclos, faturas (sem PDF), resultados, transferências, ajustes de saldo |
 | `…_portal_regras.sql` | Regras: dono automático, grupo sempre com dono, fechamento de ciclo em ordem, ciclo fechado imutável, `saldo_inicial_kwh(ciclo)` |
 | `…_portal_acesso.sql` | Acesso por grupo (RLS): leitor vê, editor mexe em ciclos e faturas, dono mexe em grupo, unidades, ajustes e membros |
+| `…_portal_gravar_rateio.sql` | `gravar_rateio(ciclo, resultados, transferências)`: troca o resultado do cálculo de uma vez só (tudo ou nada), com as permissões de quem chama |
 
 O saldo anterior de cada unidade não é digitado: `saldo_inicial_kwh(ciclo)` soma o
 saldo final do último ciclo fechado com os ajustes lançados desde então. Um ajuste com
