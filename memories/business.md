@@ -25,6 +25,12 @@ Ele nasce em branco (ou com este boilerplate essencial) em novos templates e **d
 - Geração < injeção é erro bloqueante (período do app diferente do da fatura).
 - Regras Celesc verificadas em nov/2026: monofásico tem custo de disponibilidade de 30 kWh, e o Fio B não compensado conta para esse mínimo. ICMS SC é de 12% até 150 kWh e 17% acima. TE compensada é isenta de ICMS, PIS e COFINS.
 
+## 2.1 Ferramenta genérica e privacidade
+
+- O projeto é uma ferramenta para **qualquer pessoa** fazer o rateio entre unidades consumidoras. Nenhuma instalação específica é "o caso do projeto": duas unidades, divisão 50/50, Celesc e inversor Sofar são só uma configuração possível.
+- **Sem dados pessoais no repositório** (código, testes, README, commits, PRs): nomes, CPF, endereços, UC, número de medidor, números de faturas, IP ou número de série de logger. Testes e exemplos usam valores fictícios (ex.: UC `1.111.111.011-11`, medidor `12345678`).
+- **O app não se conecta a nenhum inversor fixo.** A geração vem de uma fonte configurada por cada usuário: digitação manual (app do fabricante), coletor local (`tools/sofar-mcp`) ou, no futuro, API da nuvem do fabricante. IP e SN reais ficam só na configuração local de quem usa, fora do git.
+
 ## 3. Direitos de Acesso e Entidades Funcionais (Regras de Permissão de Usuário)
 
 - ...
