@@ -155,7 +155,9 @@ export function extractCosip(text: string): number | undefined {
 	// Ex: "0,0000,00000032,940,00..." → 0,000 | 0,000000 | 32,94
 	// \s* entre cada campo cobre tanto o formato concatenado quanto o separado por espaço
 	// O código da linha muda entre layouts: (C0) antigo, (GY) a partir de 2026.
-	const RE_C0 = /\(\w{2}\)\s+COSIP\b[^\d\n]*\n?\s*0,\d{3}\s*0,\d{6}\s*(\d+,\d{2})/i;
+	// O preço unitário do COSIP é sempre zero, mas vem com 5 ou 6 casas ("0,00000" ou "0,000000"):
+	// ancorar em zeros evita ler "0,0000,0000010,02" como 0,000001 | 0,02 em vez de 10,02.
+	const RE_C0 = /\(\w{2}\)\s+COSIP\b[^\d\n]*\n?\s*0,\d{3}\s*0,0{5}0?\s*(\d+,\d{2})/i;
 	const m = RE_C0.exec(text);
 	if (m) {
 		const valor = parseBR(m[1]);
@@ -192,7 +194,10 @@ export function extractMultasJuros(text: string): number | undefined {
 	//   "(AH) Juros  02/2026\n0,0000,0000000,250,000,..."
 	// [^\n]* consome a linha de descrição (incluindo dígitos de data como "02/2026")
 	// \s* entre os campos lida com 0 ou + espaços (na prática são 0)
-	const RE_CELESC_CODES = /\((8h|ah|am)\)[^\n]*\n\s*0,\d{3}\s*0,\d{6}\s*(\d+,\d{2})/g;
+	// Layout 2026: "(95) Correção Monet", "(EB) Juros", "(EG) Multa" — por isso casa pela descrição
+	// também. O preço unitário é zero, com 5 ou 6 casas (ver extractCosip).
+	const RE_CELESC_CODES =
+		/\((8h|ah|am|\w{2}(?=\)\s*(?:correc\w*\s+monet|juros|multa)))\)[^\n]*\n\s*0,\d{3}\s*0,0{5}0?\s*(\d+,\d{2})/g;
 	let m: RegExpExecArray | null;
 	while ((m = RE_CELESC_CODES.exec(t)) !== null) {
 		const n = parseBR(m[2]);
@@ -370,6 +375,27 @@ export function extractCreditosGD(text: string): { kwh?: number; tarifa?: number
 			precoTU ??= preco;
 		}
 	}
+	if (!found) {
+		// Layout Celesc até jun/2026: "(12) En Injetad TE\nKWH150,000-0,377933-56,69…" (uma linha por
+		// faixa de consumo) e "(13) En Injetad TUSD\nKWH247,000-0,386113…" (total numa linha só).
+		// Soma a quantidade só nas linhas TE. O preço unitário dessas linhas inclui impostos; a última
+		// coluna é a tarifa homologada sem impostos, a mesma base do preço das linhas "EI … G1/G2".
+		const RE_ANTIGO =
+			/\(\w{2}\)\s*En\s+Injetad\s+T(E|USD)\b[^\n]*\n?\s*KWH\s*(\d{1,3}(?:\.\d{3})*,\d{3})[^\n]*?(\d,\d{6})[ \t]*$/gim;
+		while ((m = RE_ANTIGO.exec(text)) !== null) {
+			const qtd = parseBR(m[2]);
+			const preco = parseBR(m[3]);
+			if (m[1].toUpperCase() === "E") {
+				if (!isNaN(qtd)) {
+					kwh += qtd;
+					found = true;
+				}
+				precoTE ??= preco;
+			} else {
+				precoTU ??= preco;
+			}
+		}
+	}
 	const tarifa =
 		precoTE !== undefined && precoTU !== undefined ? Math.round((precoTE + precoTU) * 1e6) / 1e6 : undefined;
 	return { kwh: found ? Math.round(kwh * 1000) / 1000 : undefined, tarifa };
@@ -413,16 +439,22 @@ export function extractSaldoCreditos(
 		creditosUtilizados !== undefined && prefixos(lUti).includes(Math.round(creditosUtilizados))
 			? [Math.round(creditosUtilizados)]
 			: prefixos(lUti);
-	let melhor: { atu: number; ant: number; digitos: number } | undefined;
-	for (const atu of prefixos(lAtu))
-		for (const ant of prefixos(lAnt))
-			for (const rec of prefixos(lRec))
-				for (const uti of usados) {
-					if (ant + rec - uti !== atu) continue;
-					const digitos = String(atu).length + String(ant).length + String(rec).length + String(uti).length;
-					if (!melhor || digitos > melhor.digitos) melhor = { atu, ant, digitos };
-				}
-	return melhor ? { saldoCreditosKwh: melhor.atu, saldoCreditosAnteriorKwh: melhor.ant } : {};
+	// A Celesc arredonda cada coluna para kWh inteiro, então a conta pode fechar com 1 kWh de
+	// diferença (56 + 466 − 327 = 195, impresso 194). Tenta exato primeiro; só aceita a
+	// tolerância se não houver solução exata.
+	for (const tolerancia of [0, 1]) {
+		let melhor: { atu: number; ant: number; digitos: number } | undefined;
+		for (const atu of prefixos(lAtu))
+			for (const ant of prefixos(lAnt))
+				for (const rec of prefixos(lRec))
+					for (const uti of usados) {
+						if (Math.abs(ant + rec - uti - atu) > tolerancia) continue;
+						const digitos = String(atu).length + String(ant).length + String(rec).length + String(uti).length;
+						if (!melhor || digitos > melhor.digitos) melhor = { atu, ant, digitos };
+					}
+		if (melhor) return { saldoCreditosKwh: melhor.atu, saldoCreditosAnteriorKwh: melhor.ant };
+	}
+	return {};
 }
 
 /**
