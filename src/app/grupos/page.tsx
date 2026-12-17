@@ -10,6 +10,8 @@ export const metadata: Metadata = { title: "Meus grupos — Rateio Solar" };
 
 export default async function GruposPage() {
 	const { supabase, userId } = await exigirLogin();
+	// quem foi convidado com este e-mail entra nos grupos agora (normalmente já aconteceu no login)
+	await supabase.rpc("aceitar_convites");
 	const { data: grupos, error } = await supabase
 		.from("grupos")
 		.select("id, nome, distribuidora, grupo_membros(papel, user_id), ciclos(count)")

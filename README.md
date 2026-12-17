@@ -70,6 +70,8 @@ Quem entra com o e-mail (sem senha: chega um link) pode guardar o histórico:
     unidade: dá para preencher com o PDF (o arquivo é lido e descartado, só os números ficam guardados).
 5.  **Calcular** e **Fechar** — o cálculo é o mesmo da calculadora. Ciclo fechado não muda mais e vira o saldo
     anterior do próximo; só o último ciclo fechado pode ser reaberto.
+6.  **Pessoas** — o dono convida outros e-mails como leitor (só vê), editor (lança faturas e calcula) ou dono.
+    Não sai e-mail de convite: a pessoa entra no portal com aquele e-mail e o grupo já aparece para ela.
 
 O portal nunca se conecta a inversor nenhum: a geração é digitada (ou vem de arquivo, no futuro).
 

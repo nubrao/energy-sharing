@@ -11,6 +11,7 @@ import { calcularRateioCota } from "@/domain/cotaKwh";
 import { exigirLogin } from "@/lib/supabase/server";
 import { lerNumero } from "@/lib/portal/numero";
 import { mensagemErro } from "@/lib/portal/erros";
+import { normalizarEmail } from "@/lib/portal/email";
 import { montarEntrada, paraGravar } from "@/lib/portal/rateioCiclo";
 import type { Enums } from "@/lib/database.types";
 
@@ -310,5 +311,84 @@ export async function apagarCiclo(_: Estado, form: FormData): Promise<Estado> {
 		return { ok: true, mensagem: "Ciclo apagado." };
 	});
 	if (destino) redirect(destino);
+	return r;
+}
+
+// ─── pessoas com acesso ──────────────────────────────────────────────────────
+
+const PAPEIS = ["dono", "editor", "leitor"] as const;
+
+function papel(form: FormData): Enums<"papel_membro"> {
+	const v = form.get("papel")?.toString();
+	if (!PAPEIS.includes(v as Enums<"papel_membro">)) throw new ErroCampo("Escolha o papel.");
+	return v as Enums<"papel_membro">;
+}
+
+export async function convidarMembro(_: Estado, form: FormData): Promise<Estado> {
+	return executar(async () => {
+		const { supabase } = await exigirLogin();
+		const grupoId = uuid(form, "grupo_id");
+		const email = normalizarEmail(form.get("email"));
+		if (!email) throw new ErroCampo("Digite um e-mail válido.");
+		const { data: membros } = await supabase.rpc("membros_do_grupo", { p_grupo: grupoId });
+		if (membros?.some((m) => m.email.toLowerCase() === email))
+			return { ok: false, mensagem: "Essa pessoa já participa do grupo." };
+		const { error } = await supabase.from("convites").insert({ grupo_id: grupoId, email, papel: papel(form) });
+		if (error)
+			return {
+				ok: false,
+				mensagem: error.code === "23505" ? "Esse e-mail já tem um convite pendente." : mensagemErro(error),
+			};
+		revalidatePath(`/grupos/${grupoId}`);
+		return { ok: true, mensagem: `Convite criado. Avise ${email} para entrar no portal com esse e-mail.` };
+	});
+}
+
+export async function cancelarConvite(_: Estado, form: FormData): Promise<Estado> {
+	return executar(async () => {
+		const { supabase } = await exigirLogin();
+		const grupoId = uuid(form, "grupo_id");
+		const { error, count } = await supabase.from("convites").delete({ count: "exact" }).eq("id", uuid(form, "convite_id"));
+		if (error) return { ok: false, mensagem: mensagemErro(error) };
+		if (!count) return { ok: false, mensagem: "Só o dono do grupo pode cancelar convites." };
+		revalidatePath(`/grupos/${grupoId}`);
+		return { ok: true, mensagem: "Convite cancelado." };
+	});
+}
+
+export async function mudarPapel(_: Estado, form: FormData): Promise<Estado> {
+	return executar(async () => {
+		const { supabase } = await exigirLogin();
+		const grupoId = uuid(form, "grupo_id");
+		const { error, count } = await supabase
+			.from("grupo_membros")
+			.update({ papel: papel(form) }, { count: "exact" })
+			.eq("grupo_id", grupoId)
+			.eq("user_id", uuid(form, "user_id"));
+		if (error) return { ok: false, mensagem: mensagemErro(error) };
+		if (!count) return { ok: false, mensagem: "Só o dono do grupo pode mudar papéis." };
+		revalidatePath(`/grupos/${grupoId}`);
+		return { ok: true, mensagem: "Papel alterado." };
+	});
+}
+
+export async function removerMembro(_: Estado, form: FormData): Promise<Estado> {
+	let sair = false;
+	const r = await executar(async () => {
+		const { supabase, userId } = await exigirLogin();
+		const grupoId = uuid(form, "grupo_id");
+		const alvo = uuid(form, "user_id");
+		const { error, count } = await supabase
+			.from("grupo_membros")
+			.delete({ count: "exact" })
+			.eq("grupo_id", grupoId)
+			.eq("user_id", alvo);
+		if (error) return { ok: false, mensagem: mensagemErro(error) };
+		if (!count) return { ok: false, mensagem: "Só o dono do grupo pode remover pessoas." };
+		sair = alvo === userId;
+		revalidatePath(`/grupos/${grupoId}`);
+		return { ok: true, mensagem: "Pessoa removida do grupo." };
+	});
+	if (sair) redirect("/grupos");
 	return r;
 }

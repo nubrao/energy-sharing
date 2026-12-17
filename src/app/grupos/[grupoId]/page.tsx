@@ -3,7 +3,16 @@ import { notFound } from "next/navigation";
 import { exigirLogin } from "@/lib/supabase/server";
 import FormAcao from "@/components/portal/FormAcao";
 import Campo from "@/components/portal/Campo";
-import { alternarUnidade, criarCiclo, criarUnidade, lancarAjuste } from "../actions";
+import {
+	alternarUnidade,
+	cancelarConvite,
+	convidarMembro,
+	criarCiclo,
+	criarUnidade,
+	lancarAjuste,
+	mudarPapel,
+	removerMembro,
+} from "../actions";
 import { dataBR } from "@/lib/portal/numero";
 import { kwh, PAPEL } from "@/lib/portal/formato";
 
@@ -16,12 +25,15 @@ export default async function GrupoPage({ params }: { params: Promise<{ grupoId:
 	if (!/^[0-9a-f-]{36}$/i.test(grupoId)) notFound();
 	const { supabase, userId } = await exigirLogin();
 
-	const [grupo, membro, unidades, ciclos, ajustes] = await Promise.all([
+	const [grupo, membro, unidades, ciclos, ajustes, membros, convites] = await Promise.all([
 		supabase.from("grupos").select("id, nome, distribuidora").eq("id", grupoId).maybeSingle(),
 		supabase.from("grupo_membros").select("papel").eq("grupo_id", grupoId).eq("user_id", userId).maybeSingle(),
 		supabase.from("unidades").select("*").eq("grupo_id", grupoId).order("tipo").order("apelido"),
 		supabase.from("ciclos").select("id, leitura_anterior, leitura_atual, dias, geracao_kwh, status").eq("grupo_id", grupoId).order("leitura_atual", { ascending: false }),
 		supabase.from("ajustes_saldo").select("id, unidade_id, data, kwh, motivo").eq("grupo_id", grupoId).order("data"),
+		supabase.rpc("membros_do_grupo", { p_grupo: grupoId }),
+		// só o dono enxerga os convites (RLS); para os outros a lista volta vazia
+		supabase.from("convites").select("id, email, papel").eq("grupo_id", grupoId).order("created_at"),
 	]);
 	if (!grupo.data) notFound();
 
@@ -211,6 +223,88 @@ export default async function GrupoPage({ params }: { params: Promise<{ grupoId:
 							<Campo rotulo="kWh (negativo para tirar)" name="kwh" inputMode="decimal" required />
 							<Campo rotulo="Motivo" name="motivo" required maxLength={200} defaultValue="Saldo inicial" />
 						</div>
+					</FormAcao>
+				)}
+			</section>
+
+			{/* ─── pessoas ─── */}
+			<section className="rounded-xl bg-white p-5 ring-1 ring-gray-200">
+				<h2 className="font-semibold text-gray-900">Pessoas com acesso</h2>
+				<p className="mt-1 text-sm text-gray-600">
+					Dono: pode tudo. Editor: lança faturas e calcula. Leitor: só vê.
+				</p>
+				<ul className="mt-3 divide-y divide-gray-100">
+					{(membros.data ?? []).map((m) => {
+						const eu = m.user_id === userId;
+						return (
+							<li key={m.user_id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+								<div className="text-sm">
+									<span className="font-medium text-gray-900">{m.email}</span>
+									{eu && <span className="text-gray-500"> (você)</span>}{" "}
+									<span className="text-gray-500">· {PAPEL[m.papel]}</span>
+								</div>
+								<div className="flex flex-wrap items-start gap-2">
+									{dono && (
+										<FormAcao acao={mudarPapel} botao="Mudar papel" enviando="…" variante="secundario" className="flex items-end gap-2">
+											<input type="hidden" name="grupo_id" value={grupoId} />
+											<input type="hidden" name="user_id" value={m.user_id} />
+											<select name="papel" defaultValue={m.papel} aria-label={`Papel de ${m.email}`} className={seletor}>
+												<option value="dono">Dono</option>
+												<option value="editor">Editor</option>
+												<option value="leitor">Leitor</option>
+											</select>
+										</FormAcao>
+									)}
+									{(dono || eu) && (
+										<FormAcao acao={removerMembro} botao={eu ? "Sair do grupo" : "Remover"} enviando="…" variante="perigo">
+											<input type="hidden" name="grupo_id" value={grupoId} />
+											<input type="hidden" name="user_id" value={m.user_id} />
+										</FormAcao>
+									)}
+								</div>
+							</li>
+						);
+					})}
+				</ul>
+				{dono && (convites.data ?? []).length > 0 && (
+					<>
+						<h3 className="mt-5 text-sm font-semibold text-gray-900">Convites pendentes</h3>
+						<ul className="mt-2 divide-y divide-gray-100">
+							{convites.data!.map((c) => (
+								<li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+									<span className="text-sm">
+										<span className="font-medium text-gray-900">{c.email}</span>{" "}
+										<span className="text-gray-500">· {PAPEL[c.papel]} · ainda não entrou</span>
+									</span>
+									<FormAcao acao={cancelarConvite} botao="Cancelar convite" enviando="…" variante="secundario">
+										<input type="hidden" name="grupo_id" value={grupoId} />
+										<input type="hidden" name="convite_id" value={c.id} />
+									</FormAcao>
+								</li>
+							))}
+						</ul>
+					</>
+				)}
+				{dono && (
+					<FormAcao acao={convidarMembro} botao="Convidar" enviando="Convidando…" className="mt-5 border-t border-gray-100 pt-4">
+						<input type="hidden" name="grupo_id" value={grupoId} />
+						<div className="grid gap-3 sm:grid-cols-3">
+							<div className="sm:col-span-2">
+								<Campo rotulo="E-mail" name="email" type="email" required maxLength={254} placeholder="pessoa@exemplo.com" />
+							</div>
+							<label className="block">
+								<span className="mb-1 block text-xs font-medium text-gray-700">Papel</span>
+								<select name="papel" className={seletor} defaultValue="leitor">
+									<option value="leitor">Leitor (só vê)</option>
+									<option value="editor">Editor (lança faturas)</option>
+									<option value="dono">Dono (pode tudo)</option>
+								</select>
+							</label>
+						</div>
+						<p className="mt-2 text-xs text-gray-500">
+							Não mandamos e-mail de convite: avise a pessoa para entrar no portal com esse e-mail. O grupo aparece
+							para ela assim que entrar.
+						</p>
 					</FormAcao>
 				)}
 			</section>

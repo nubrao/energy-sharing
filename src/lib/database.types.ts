@@ -212,6 +212,42 @@ export type Database = {
           },
         ]
       }
+      convites: {
+        Row: {
+          convidado_por: string | null
+          created_at: string
+          email: string
+          grupo_id: string
+          id: string
+          papel: Database["public"]["Enums"]["papel_membro"]
+        }
+        ComputedFields: never
+        Insert: {
+          convidado_por?: string | null
+          created_at?: string
+          email: string
+          grupo_id: string
+          id?: string
+          papel?: Database["public"]["Enums"]["papel_membro"]
+        }
+        Update: {
+          convidado_por?: string | null
+          created_at?: string
+          email?: string
+          grupo_id?: string
+          id?: string
+          papel?: Database["public"]["Enums"]["papel_membro"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "convites_grupo_id_fkey"
+            columns: ["grupo_id"]
+            isOneToOne: false
+            referencedRelation: "grupos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       grupo_membros: {
         Row: {
           created_at: string
@@ -464,6 +500,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      aceitar_convites: { Args: never; Returns: number }
       gravar_rateio: {
         Args: {
           p_ciclo_id: string
@@ -471,6 +508,14 @@ export type Database = {
           p_transferencias: Json
         }
         Returns: undefined
+      }
+      membros_do_grupo: {
+        Args: { p_grupo: string }
+        Returns: {
+          email: string
+          papel: Database["public"]["Enums"]["papel_membro"]
+          user_id: string
+        }[]
       }
       saldo_inicial_kwh: {
         Args: { p_ciclo_id: string }
