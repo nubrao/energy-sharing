@@ -75,6 +75,9 @@ Quem entra com o e-mail (sem senha: chega um link) pode guardar o histórico:
 
 O portal nunca se conecta a inversor nenhum: a geração é digitada (ou vem de arquivo, no futuro).
 
+As visitas são contadas pelo Vercel Web Analytics, sem cookies. Os IDs de grupo e ciclo e os parâmetros da URL são
+removidos antes do envio. Fora da Vercel, remova `<Visitas />` de `src/app/layout.tsx`.
+
 ---
 
 ## Uso (calculadora sem conta)
