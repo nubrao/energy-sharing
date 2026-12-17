@@ -19,6 +19,10 @@ export async function GET(request: NextRequest) {
 		ok = !(await supabase.auth.verifyOtp({ type, token_hash: tokenHash })).error;
 	}
 
-	if (ok) return NextResponse.redirect(destino);
+	if (ok) {
+		// convites pendentes para este e-mail viram acesso ao grupo
+		await supabase.rpc("aceitar_convites");
+		return NextResponse.redirect(destino);
+	}
 	return NextResponse.redirect(new URL("/entrar?erro=link", request.nextUrl.origin));
 }

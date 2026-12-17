@@ -292,5 +292,52 @@ update public.ciclos set status = 'fechado' where id = (select id from testes.id
 select testes.falha(format($q$select public.gravar_rateio(%L, '[]'::jsonb, '[]'::jsonb)$q$,
 	(select id from testes.ids where nome = 'g3c1')), 'Ciclo fechado');
 
+-- ─── convites por e-mail ─────────────────────────────────────────────────────
+reset role;
+insert into auth.users (id, email, email_confirmed_at) values
+	('00000000-0000-0000-0000-00000000000d', 'd@exemplo.test', now()),
+	('00000000-0000-0000-0000-00000000000e', 'e@exemplo.test', null);
+select testes.entrar('00000000-0000-0000-0000-00000000000a');
+with g as (insert into public.grupos (nome) values ('Grupo dos convites') returning id)
+insert into testes.ids select 'gc', id from g;
+-- e-mail precisa vir em minúsculas e sem espaços (a ação normaliza)
+select testes.falha(format($q$insert into public.convites (grupo_id, email) values (%L, 'D@Exemplo.test')$q$,
+	(select id from testes.ids where nome = 'gc')), 'convites_email_check');
+insert into public.convites (grupo_id, email, papel) values
+	((select id from testes.ids where nome = 'gc'), 'd@exemplo.test', 'editor'),
+	((select id from testes.ids where nome = 'gc'), 'e@exemplo.test', 'leitor');
+select testes.igual((select count(*) from public.convites), 2::bigint, 'dono vê os convites');
+-- quem não é dono não vê nem convida
+select testes.entrar('00000000-0000-0000-0000-00000000000b');
+select testes.igual((select count(*) from public.convites), 0::bigint, 'B não vê convites alheios');
+select testes.falha(format($q$insert into public.convites (grupo_id, email) values (%L, 'x@exemplo.test')$q$,
+	(select id from testes.ids where nome = 'gc')), 'row-level security');
+select testes.igual((select count(*) from public.membros_do_grupo((select id from testes.ids where nome = 'gc'))), 0::bigint,
+	'quem não é membro não lista os membros');
+-- o convidado não vê o convite, mas ao entrar vira membro com o papel convidado
+select testes.entrar('00000000-0000-0000-0000-00000000000d');
+select testes.igual((select count(*) from public.convites), 0::bigint, 'convidado não lê a tabela de convites');
+select testes.igual(public.aceitar_convites(), 1, 'D aceita o convite');
+select testes.igual((select papel::text from public.grupo_membros
+	where user_id = auth.uid() and grupo_id = (select id from testes.ids where nome = 'gc')), 'editor', 'D virou editor');
+select testes.igual((select count(*) from public.membros_do_grupo((select id from testes.ids where nome = 'gc'))), 2::bigint,
+	'membro lista os membros');
+select testes.igual((select email from public.membros_do_grupo((select id from testes.ids where nome = 'gc')) where papel = 'dono'),
+	'a@exemplo.test', 'lista traz o e-mail');
+-- e-mail ainda não confirmado não aceita
+select testes.entrar('00000000-0000-0000-0000-00000000000e');
+select testes.igual(public.aceitar_convites(), 0, 'e-mail não confirmado não aceita');
+-- convite usado some; convidar de novo quem já é membro não muda o papel
+select testes.entrar('00000000-0000-0000-0000-00000000000a');
+select testes.igual((select count(*) from public.convites where email = 'd@exemplo.test'), 0::bigint, 'convite aceito some');
+insert into public.convites (grupo_id, email, papel) values ((select id from testes.ids where nome = 'gc'), 'd@exemplo.test', 'leitor');
+select testes.entrar('00000000-0000-0000-0000-00000000000d');
+select testes.igual(public.aceitar_convites(), 0, 'já era membro');
+select testes.igual((select papel::text from public.grupo_membros
+	where user_id = auth.uid() and grupo_id = (select id from testes.ids where nome = 'gc')), 'editor', 'papel mantido');
+-- visitante não aceita nada
+select testes.entrar(null);
+select testes.falha('select public.aceitar_convites()', 'permission denied');
+
 \echo 'TODOS OS TESTES DO PORTAL PASSARAM'
 rollback;
