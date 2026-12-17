@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Visitas } from "@/components/Visitas";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,7 +13,10 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
 	return (
 		<html lang="pt-BR">
-			<body className="antialiased" suppressHydrationWarning>{children}</body>
+			<body className="antialiased" suppressHydrationWarning>
+				{children}
+				<Visitas />
+			</body>
 		</html>
 	);
 }
