@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { lerNumero, dataBR, dataISO, diaSeguinteISO } from "../numero";
+import { lerNumero, numeroCampo, dataBR, dataISO, diaSeguinteISO } from "../numero";
 import { mensagemErro } from "../erros";
 import { montarEntrada, paraGravar } from "../rateioCiclo";
 import { calcularRateioCota } from "@/domain/cotaKwh";
@@ -18,6 +18,10 @@ describe("lerNumero", () => {
 		expect(lerNumero("")).toBeNull();
 		expect(lerNumero(null)).toBeNull();
 		expect(lerNumero("abc")).toBeNaN();
+	});
+	it("valor lido do PDF volta igual quando passa pelo campo", () => {
+		for (const n of [453.125, 0.680076, 1125, 35.97, -74.5]) expect(lerNumero(numeroCampo(n))).toBe(n);
+		expect(numeroCampo(0.680076)).toBe("0,680076");
 	});
 });
 

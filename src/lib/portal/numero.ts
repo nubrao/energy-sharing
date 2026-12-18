@@ -12,6 +12,11 @@ export function lerNumero(bruto: FormDataEntryValue | string | null | undefined)
 	return Number.isFinite(n) ? n : NaN;
 }
 
+/** Número para um campo de texto no formato brasileiro, sem separador de milhar: 0.68 → "0,68". */
+export function numeroCampo(n: number): string {
+	return String(n).replace(".", ",");
+}
+
 /** "2026-11-16" → "16/11/2026" */
 export function dataBR(iso: string | null | undefined): string {
 	if (!iso) return "—";
