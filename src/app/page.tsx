@@ -7,6 +7,7 @@ import type { ParsedBill } from "@/domain/parseEnergyBill";
 import ResultTable from "@/components/ResultTable";
 import FormulaExplainer from "@/components/FormulaExplainer";
 import { formatNumber } from "@/lib/format";
+import { lerNumero, numeroCampo } from "@/lib/portal/numero";
 
 const initialUnits: UnitInput[] = [
 	{ id: "geradora", name: "Geradora", creditos: "", saldoAnterior: "", cosip: "", multasJuros: "", valorFatura: "" },
@@ -21,8 +22,9 @@ type SaldosSalvos = {
 	unidades: { nome: string; saldoKwh: number }[];
 };
 
+/** Aceita o formato brasileiro: "1.125" é mil cento e vinte e cinco, "0,68" é decimal. */
 function parseNum(raw: string) {
-	return parseFloat(raw.replace(",", "."));
+	return lerNumero(raw) ?? NaN;
 }
 
 /** "15/10/2026" → "16/10/2026" */
@@ -128,9 +130,9 @@ export default function Home() {
 		if (data.saldoCreditosKwh !== undefined) {
 			const novos = { ...saldosPdf, [origem]: data.saldoCreditosKwh };
 			setSaldosPdf(novos);
-			setSaldoDistribuidora(String(Object.values(novos).reduce((t, v) => t + v, 0)));
+			setSaldoDistribuidora(numeroCampo(Object.values(novos).reduce((t, v) => t + v, 0)));
 		}
-		if (data.tarifaCreditoKwh !== undefined && valorKwh === "") setValorKwh(String(data.tarifaCreditoKwh));
+		if (data.tarifaCreditoKwh !== undefined && valorKwh === "") setValorKwh(numeroCampo(data.tarifaCreditoKwh));
 		if (data.leituraAnterior && data.leituraAtual)
 			setPeriodo({ ini: data.leituraAnterior, fim: data.leituraAtual, dias: data.diasFaturados });
 	}
@@ -151,8 +153,8 @@ export default function Home() {
 				setGeradoraPdfStatus("error");
 				return;
 			}
-			if (data.energiaInjetada !== undefined) setInjecaoRede(String(data.energiaInjetada));
-			if (data.energiaGerada !== undefined) setGeracaoApp(String(data.energiaGerada));
+			if (data.energiaInjetada !== undefined) setInjecaoRede(numeroCampo(data.energiaInjetada));
+			if (data.energiaGerada !== undefined) setGeracaoApp(numeroCampo(data.energiaGerada));
 			setUnits((prev) =>
 				prev.map((u, i) =>
 					i !== 0
@@ -160,10 +162,10 @@ export default function Home() {
 						: {
 							...u,
 							name: data.unidadeConsumidora ?? u.name,
-							creditos: data.creditosCompensadosKwh !== undefined ? String(data.creditosCompensadosKwh) : u.creditos,
-							valorFatura: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorFatura,
-							cosip: data.cosip !== undefined ? String(data.cosip) : u.cosip,
-							multasJuros: data.multasJuros !== undefined ? String(data.multasJuros) : u.multasJuros,
+							creditos: data.creditosCompensadosKwh !== undefined ? numeroCampo(data.creditosCompensadosKwh) : u.creditos,
+							valorFatura: data.valorEnergia !== undefined ? numeroCampo(data.valorEnergia) : u.valorFatura,
+							cosip: data.cosip !== undefined ? numeroCampo(data.cosip) : u.cosip,
+							multasJuros: data.multasJuros !== undefined ? numeroCampo(data.multasJuros) : u.multasJuros,
 						}
 				)
 			);
@@ -214,7 +216,7 @@ export default function Home() {
 			prev.map((u, i) => {
 				const porNome = saldosSalvos.unidades.find((s) => s.nome === u.name.trim());
 				const s = porNome ?? saldosSalvos.unidades[i];
-				return s ? { ...u, saldoAnterior: String(s.saldoKwh) } : u;
+				return s ? { ...u, saldoAnterior: numeroCampo(s.saldoKwh) } : u;
 			})
 		);
 	}
@@ -364,28 +366,28 @@ export default function Home() {
 										<label className="block text-xs font-medium text-green-700 mb-1">
 											Geração do inversor no ciclo (kWh) <span className="text-red-400">*</span>
 										</label>
-										<input type="number" value={geracaoApp} onChange={(e) => setGeracaoApp(e.target.value)} placeholder="000" min="0" step="0.1" className={inputGeradoraClass} />
+										<input type="text" inputMode="decimal" value={geracaoApp} onChange={(e) => setGeracaoApp(e.target.value)} placeholder="000" className={inputGeradoraClass} />
 										<p className="text-xs text-green-600 mt-1">App do inversor — mesmo período das leituras</p>
 									</div>
 									<div>
 										<label className="block text-xs font-medium text-green-700 mb-1">
 											Energia injetada na rede (kWh) <span className="text-red-400">*</span>
 										</label>
-										<input type="number" value={injecaoRede} onChange={(e) => setInjecaoRede(e.target.value)} placeholder="000" min="0" step="0.01" className={inputGeradoraClass} />
+										<input type="text" inputMode="decimal" value={injecaoRede} onChange={(e) => setInjecaoRede(e.target.value)} placeholder="000" className={inputGeradoraClass} />
 										<p className="text-xs text-green-600 mt-1">Medidor “Energia injetada” da fatura da geradora</p>
 									</div>
 									<div>
 										<label className="block text-xs font-medium text-green-700 mb-1">
 											Valor do kWh de crédito (R$/kWh) <span className="text-red-400">*</span>
 										</label>
-										<input type="number" value={valorKwh} onChange={(e) => setValorKwh(e.target.value)} placeholder="0,000000" min="0" step="0.000001" className={inputGeradoraClass} />
+										<input type="text" inputMode="decimal" value={valorKwh} onChange={(e) => setValorKwh(e.target.value)} placeholder="0,000000" className={inputGeradoraClass} />
 										<p className="text-xs text-green-600 mt-1">TE + TUSD compensadas (linhas “EI … G2”). Usado só no acerto.</p>
 									</div>
 									<div>
 										<label className="block text-xs font-medium text-green-700 mb-1">
 											Saldo de créditos na distribuidora (kWh)
 										</label>
-										<input type="number" value={saldoDistribuidora} onChange={(e) => setSaldoDistribuidora(e.target.value)} placeholder="opcional" min="0" step="1" className={inputGeradoraClass} />
+										<input type="text" inputMode="decimal" value={saldoDistribuidora} onChange={(e) => setSaldoDistribuidora(e.target.value)} placeholder="opcional" className={inputGeradoraClass} />
 										<p className="text-xs text-green-600 mt-1">Soma do “Saldo de créditos atualizados” das faturas — só para conferência</p>
 									</div>
 								</div>

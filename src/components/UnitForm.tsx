@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ParsedBill } from "@/domain/parseEnergyBill";
+import { numeroCampo } from "@/lib/portal/numero";
 
 export type UnitInput = {
 	id: string;
@@ -85,10 +86,10 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 						? {
 							...u,
 							name: data.unidadeConsumidora ?? u.name,
-							creditos: data.creditosCompensadosKwh !== undefined ? String(data.creditosCompensadosKwh) : u.creditos,
-							cosip: data.cosip !== undefined ? String(data.cosip) : u.cosip,
-							multasJuros: data.multasJuros !== undefined ? String(data.multasJuros) : u.multasJuros,
-							valorFatura: data.valorEnergia !== undefined ? String(data.valorEnergia) : u.valorFatura,
+							creditos: data.creditosCompensadosKwh !== undefined ? numeroCampo(data.creditosCompensadosKwh) : u.creditos,
+							cosip: data.cosip !== undefined ? numeroCampo(data.cosip) : u.cosip,
+							multasJuros: data.multasJuros !== undefined ? numeroCampo(data.multasJuros) : u.multasJuros,
+							valorFatura: data.valorEnergia !== undefined ? numeroCampo(data.valorEnergia) : u.valorFatura,
 						}
 						: u
 				)
@@ -231,47 +232,43 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 									<div>
 										<label className="block text-xs text-gray-400 mb-1" title="Energia compensada com créditos solares na fatura (linha “EI … TE G2”)">Créditos usados (kWh)</label>
 										<input
-											type="number"
+											type="text"
+											inputMode="decimal"
 											value={unit.creditos}
 											onChange={(e) => updateUnit(unit.id, "creditos", e.target.value)}
 											placeholder="0"
-											min="0"
-											step="0.001"
 											className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 										/>
 									</div>
 									<div>
 										<label className="block text-xs text-gray-400 mb-1" title="Saldo de kWh desta casa no fim do ciclo anterior (pode ser negativo)">Saldo anterior (kWh)</label>
 										<input
-											type="number"
+											type="text"
 											value={unit.saldoAnterior}
 											onChange={(e) => updateUnit(unit.id, "saldoAnterior", e.target.value)}
 											placeholder="0"
-											step="0.01"
 											className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 										/>
 									</div>
 									<div>
 										<label className="block text-xs text-gray-400 mb-1">COSIP (R$)</label>
 										<input
-											type="number"
+											type="text"
+											inputMode="decimal"
 											value={unit.cosip}
 											onChange={(e) => updateUnit(unit.id, "cosip", e.target.value)}
 											placeholder="0,00"
-											min="0"
-											step="0.01"
 											className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 										/>
 									</div>
 									<div>
 										<label className="block text-xs text-gray-400 mb-1">Multas / Juros (R$)</label>
 										<input
-											type="number"
+											type="text"
+											inputMode="decimal"
 											value={unit.multasJuros}
 											onChange={(e) => updateUnit(unit.id, "multasJuros", e.target.value)}
 											placeholder="0,00"
-											min="0"
-											step="0.01"
 											className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 										/>
 									</div>
@@ -290,14 +287,13 @@ export default function UnitForm({ units, onChange, onPdfParsed, overridePdfStat
 												</div>
 											)}
 											<input
-												type="number"
+												type="text"
+												inputMode="decimal"
 												value={unit.valorFatura}
 												onChange={(e) => updateUnit(unit.id, "valorFatura", e.target.value)}
 												onFocus={() => setFocusedValorId(unit.id)}
 												onBlur={() => setFocusedValorId(null)}
 												placeholder="0,00"
-												min="0"
-												step="0.01"
 												className="w-full h-10 border border-gray-200 rounded-lg px-3 text-sm bg-white	 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 											/>
 										</div>
