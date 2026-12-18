@@ -423,7 +423,14 @@ function prefixos(linha: string, max = 6): number[] {
  * Saldo de créditos de GD da tabela de histórico da Celesc. O pdf-parse gruda os
  * meses de cada linha ("Excedente de energia recebido\n890466334"), com o mês da
  * fatura primeiro. Para não chutar onde termina o número, só aceita valores que
- * fecham a conta: anterior + recebido − utilizados = atualizado.
+ * fecham a conta. O valor impresso pela Celesc é a fonte de verdade, mesmo quando
+ * parece estranho, então a conta é a da própria Celesc:
+ *
+ *   atualizado = anterior + recebido + injetada − injetada utilizada − distribuído − utilizados
+ *
+ * Primeiro tenta a conta curta (anterior + recebido − utilizados), que vale para a
+ * maioria das receptoras; a completa cobre a geradora e as receptoras em que a
+ * Celesc também lança o excedente recebido como "Energia Injetada".
  */
 export function extractSaldoCreditos(
 	text: string,
@@ -434,26 +441,40 @@ export function extractSaldoCreditos(
 	const lRec = linhaApos(text, /excedente\s+de\s+energia\s+recebido/);
 	const lUti = linhaApos(text, /cr[ée]ditos\s+utilizados/);
 	if (!lAtu || !lAnt || !lRec || !lUti) return {};
+	// Linhas que só a conta completa usa; sem elas, valem zero.
+	const lInj = linhaApos(text, /energia\s+injetada(?=[ \t]*\n)/);
+	const lInjUti = linhaApos(text, /energia\s+injetada\s+utilizada/);
+	const lDist = linhaApos(text, /excedente\s+de\s+energia\s+distribu[íi]do/);
+	const opcional = (l?: string) => (l ? prefixos(l) : [0]);
 
 	const usados =
 		creditosUtilizados !== undefined && prefixos(lUti).includes(Math.round(creditosUtilizados))
 			? [Math.round(creditosUtilizados)]
 			: prefixos(lUti);
+	const curta = { inj: [0], injUti: [0], dist: [0] };
+	const completa = { inj: opcional(lInj), injUti: opcional(lInjUti), dist: opcional(lDist) };
 	// A Celesc arredonda cada coluna para kWh inteiro, então a conta pode fechar com 1 kWh de
 	// diferença (56 + 466 − 327 = 195, impresso 194). Tenta exato primeiro; só aceita a
 	// tolerância se não houver solução exata.
-	for (const tolerancia of [0, 1]) {
-		let melhor: { atu: number; ant: number; digitos: number } | undefined;
-		for (const atu of prefixos(lAtu))
-			for (const ant of prefixos(lAnt))
-				for (const rec of prefixos(lRec))
-					for (const uti of usados) {
-						if (Math.abs(ant + rec - uti - atu) > tolerancia) continue;
-						const digitos = String(atu).length + String(ant).length + String(rec).length + String(uti).length;
-						if (!melhor || digitos > melhor.digitos) melhor = { atu, ant, digitos };
-					}
-		if (melhor) return { saldoCreditosKwh: melhor.atu, saldoCreditosAnteriorKwh: melhor.ant };
-	}
+	for (const conta of [curta, completa])
+		for (const tolerancia of [0, 1]) {
+			let melhor: { atu: number; ant: number; digitos: number } | undefined;
+			for (const atu of prefixos(lAtu))
+				for (const ant of prefixos(lAnt))
+					for (const rec of prefixos(lRec))
+						for (const uti of usados)
+							for (const inj of conta.inj)
+								for (const injUti of conta.injUti)
+									for (const dist of conta.dist) {
+										if (Math.abs(ant + rec + inj - injUti - dist - uti - atu) > tolerancia) continue;
+										const digitos = [atu, ant, rec, uti, inj, injUti, dist].reduce(
+											(t, v) => t + String(v).length,
+											0,
+										);
+										if (!melhor || digitos > melhor.digitos) melhor = { atu, ant, digitos };
+									}
+			if (melhor) return { saldoCreditosKwh: melhor.atu, saldoCreditosAnteriorKwh: melhor.ant };
+		}
 	return {};
 }
 
