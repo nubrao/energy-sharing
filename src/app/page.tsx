@@ -209,7 +209,7 @@ export default function Home() {
 	}
 
 	function aplicarSaldosSalvos() {
-		if (!saldosSalvos) return;
+		if (!saldosSalvos || mesmoCicloSalvo) return;
 		setUnits((prev) =>
 			prev.map((u, i) => {
 				const porNome = saldosSalvos.unidades.find((s) => s.nome === u.name.trim());
@@ -239,6 +239,9 @@ export default function Home() {
 	const inputGeradoraClass =
 		"w-full border border-green-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent";
 	const allWarnings = [...pdfWarnings, ...(result?.warnings ?? [])];
+	// Os saldos salvos são o resultado do ciclo que terminou em fimCiclo: servem de saldo
+	// anterior do ciclo seguinte. Aplicá-los no mesmo ciclo contaria o saldo duas vezes.
+	const mesmoCicloSalvo = !!saldosSalvos?.fimCiclo && saldosSalvos.fimCiclo === periodo?.fim;
 
 	return (
 		<main className="min-h-screen bg-gray-50 py-10 px-4">
@@ -277,13 +280,17 @@ export default function Home() {
 								Saldos salvos{saldosSalvos.fimCiclo ? ` (ciclo até ${saldosSalvos.fimCiclo})` : ""}:{" "}
 								{saldosSalvos.unidades.map((u) => `${u.nome} ${formatNumber(u.saldoKwh)} kWh`).join(" · ")}
 							</span>
-							<button
-								type="button"
-								onClick={aplicarSaldosSalvos}
-								className="shrink-0 font-medium underline underline-offset-2 hover:text-blue-900"
-							>
-								Aplicar
-							</button>
+							{mesmoCicloSalvo ? (
+								<span className="shrink-0 text-blue-500">São deste ciclo — aplique no próximo</span>
+							) : (
+								<button
+									type="button"
+									onClick={aplicarSaldosSalvos}
+									className="shrink-0 font-medium underline underline-offset-2 hover:text-blue-900"
+								>
+									Aplicar
+								</button>
+							)}
 						</div>
 					)}
 

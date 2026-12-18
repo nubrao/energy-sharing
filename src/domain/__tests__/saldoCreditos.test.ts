@@ -42,6 +42,40 @@ describe("extractSaldoCreditos", () => {
 		expect(extractSaldoCreditos("Saldo de créditos atualizados\n320")).toEqual({});
 	});
 
+	describe("conta completa da Celesc (o valor impresso é a fonte de verdade)", () => {
+		// Tabelas como o pdf-parse extrai de faturas reais da Celesc (só os números do histórico).
+		const historico = (linhas: Record<string, string>) =>
+			Object.entries(linhas)
+				.map(([rotulo, valor]) => `${rotulo}\n${valor}`)
+				.join("\n") + "\nMaiores informações,";
+
+		it("geradora: injetada − distribuído − utilizados (830 − 488 − 342 = 0)", () => {
+			const texto = historico({
+				"Energia Injetada": "8301066692\n585\n408347421648838\n590",
+				"Energia Injetada utilizada": "0176226\n251354\n347199247336393",
+				"Excedente de energia distribuído": "488890466334\n54\n0222401\n502\n197",
+				"Excedente de energia recebido": "0000000000",
+				"Saldo de créditos Anterior": "0000000000",
+				"Créditos utilizados": "342000000000",
+				"Saldo de créditos atualizado": "0000000000",
+			});
+			expect(extractSaldoCreditos(texto, 342)).toEqual({ saldoCreditosKwh: 0, saldoCreditosAnteriorKwh: 0 });
+		});
+
+		it("receptora com o recebido também lançado como injetada (741 + 488 + 488 − 453 = 1264)", () => {
+			const texto = historico({
+				"Energia Injetada": "4880033400000197",
+				"Energia Injetada utilizada": "0000000000",
+				"Excedente de energia distribuído": "0000000000",
+				"Excedente de energia recebido": "488890466334\n54\n0222401\n502\n197",
+				"Saldo de créditos Anterior": "741\n194\n56\n00\n65\n10000",
+				"Créditos utilizados": "453\n343327278\n5465\n167391\n502\n197",
+				"Saldo de créditos atualizados": "1264\n741\n19439000\n65\n100197",
+			});
+			expect(extractSaldoCreditos(texto, 453)).toEqual({ saldoCreditosKwh: 1264, saldoCreditosAnteriorKwh: 741 });
+		});
+	});
+
 	it("aparece no resultado do parseEnergyBill", () => {
 		const bill = parseEnergyBill("Consumo 100 kWh\n" + tabela("320", "120", "500410388", "300287266"));
 		expect(bill.saldoCreditosKwh).toBe(320);
